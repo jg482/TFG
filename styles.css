@@ -1231,3 +1231,227 @@ body {
   border: none;
   display: block;
 }
+
+/* ============================================================================
+   6. DISEÑO RESPONSIVE PARA MÓVIL Y TABLET (<= 768px)
+   ============================================================================ */
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+    overflow-x: hidden;
+  }
+
+  .top-bar {
+    padding: 0.6rem 0.8rem;
+    gap: 0.4rem;
+  }
+
+  .brand-block {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brand-block h1 {
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  .subtitle {
+    font-size: 0.74rem;
+  }
+
+  .main-wrapper {
+    margin: 0.55rem auto 1.2rem;
+    padding: 0 0.55rem;
+  }
+
+  .control-bar,
+  .chart-launcher,
+  .barn3d-panel {
+    padding: 0.65rem 0.75rem;
+    border-radius: 10px;
+  }
+
+  .control-bar {
+    gap: 0.65rem;
+  }
+
+  .control-bar > .control-item {
+    width: 100%;
+  }
+
+  .model-switch {
+    width: 100%;
+  }
+
+  .model-switch label {
+    flex: 1;
+    text-align: center;
+    padding: 0.42rem 0.45rem;
+    font-size: 0.76rem;
+  }
+
+  .custom-select,
+  .select-pill {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .select-pill {
+    text-align: left;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .select-menu {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .select-opt {
+    white-space: normal;
+  }
+
+  .control-bar .btn-chart-toggle {
+    width: 100%;
+    text-align: center;
+  }
+
+  .manual-preview-wrap {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .step-chip {
+    width: 100%;
+    justify-content: space-between;
+    border-radius: 10px;
+  }
+
+  .launcher-buttons {
+    width: 100%;
+  }
+
+  .launcher-buttons .btn-chart-toggle {
+    flex: 1 1 calc(50% - 0.3rem);
+    text-align: center;
+    font-size: 0.78rem;
+    padding: 0.38rem 0.55rem;
+  }
+
+  .btn-close-all {
+    margin-left: 0;
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Reproductor 3D y tarjetas de telemetría en móvil */
+  .barn3d-player {
+    gap: 0.6rem;
+  }
+
+  .player-buttons {
+    width: 100%;
+  }
+
+  .btn-play-3d,
+  .btn-reset-3d {
+    flex: 1;
+    text-align: center;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .player-timeline {
+    min-width: 100%;
+  }
+
+  .player-time-labels {
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+  }
+
+  .barn3d-telemetry {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .act-env {
+    grid-column: 1 / -1;
+  }
+
+  .act-card {
+    padding: 0.45rem 0.55rem;
+  }
+
+  .barn3d-views {
+    gap: 0.45rem;
+  }
+
+  .views-group {
+    width: 100%;
+  }
+
+  .btn-view-3d,
+  .btn-roof-3d {
+    font-size: 0.72rem;
+    padding: 0.28rem 0.55rem;
+  }
+
+  .barn3d-frame-wrap {
+    height: 330px;
+  }
+
+  /* Ventanas flotantes (gráficas y coste) adaptadas al ancho del móvil */
+  .floating-chart {
+    width: calc(100vw - 16px) !important;
+    min-width: 0;
+    max-width: calc(100vw - 16px);
+    left: 8px !important;
+    height: 270px;
+    min-height: 220px;
+    max-height: 82vh;
+    resize: none;
+    padding: 0.5rem 0.6rem 0.6rem;
+  }
+
+  .floating-energy {
+    height: auto;
+    min-height: 0;
+  }
+
+  .chart-header {
+    gap: 0.35rem;
+  }
+
+  .chart-header h2 {
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  .legend {
+    gap: 0.35rem 0.6rem;
+    font-size: 0.72rem;
+  }
+
+  .energy-modal-body {
+    overflow-x: auto;
+  }
+
+  .energy-table {
+    font-size: 0.74rem;
+  }
+
+  .energy-table th,
+  .energy-table td {
+    padding: 0.3rem 0.35rem;
+  }
+
+  .modal-backdrop {
+    padding: 0.6rem;
+  }
+
+  .modal-body {
+    padding: 0.8rem 0.9rem;
+  }
+}

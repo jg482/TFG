@@ -476,7 +476,10 @@ window.addEventListener("DOMContentLoaded", function () {
       return { dx: (tR.left + tR.width / 2) - (bR.left + bR.width / 2), dy: (tR.top + tR.height / 2) - (bR.top + bR.height / 2) };
     };
     if (open) {
-      if (!box.dataset.moved) {
+      if (window.innerWidth <= 768) {
+        box.style.top = "64px";
+        box.style.left = "8px";
+      } else if (!box.dataset.moved) {
         var idx = ["boxTemp", "boxCO2", "boxLatent", "boxControl", "boxEnergy"].indexOf(boxId);
         var bR = (document.querySelector(".chart-launcher") || { getBoundingClientRect: function () { return { bottom: 220, left: 20 }; } }).getBoundingClientRect();
         box.style.top = Math.max(16, Math.round(bR.bottom + 14 + Math.max(0, idx) * 24)) + "px";
@@ -507,6 +510,9 @@ window.addEventListener("DOMContentLoaded", function () {
     });
     c.addEventListener("wheel", function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 0.75 : 1.35, mouseToT(c, e.clientX)); }, { passive: false });
     c.addEventListener("dblclick", function () { viewStart = 0; viewEnd = sim.durationSec; renderAll(); });
+    // Soporte táctil para inspeccionar valores con el dedo en móvil
+    c.addEventListener("touchstart", function (e) { if (e.touches.length === 1) { cursorTime = mouseToT(c, e.touches[0].clientX); renderAll(); } }, { passive: true });
+    c.addEventListener("touchmove", function (e) { if (e.touches.length === 1) { cursorTime = mouseToT(c, e.touches[0].clientX); renderAll(); } }, { passive: true });
   });
 
   $$(".btn-chart-zoom").forEach(function (b) {
