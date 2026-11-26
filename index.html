@@ -21,10 +21,10 @@
   <!-- PUEDES EDITAR: Título que aparece en la pestaña superior del navegador -->
   <title>Simulador Climático de Establo — Modelos Skogestad y CIGR</title>
 
-  <!-- Cargamos las fuentes tipográficas (Newsreader para títulos, Space Grotesk para interfaz e IBM Plex Mono para números) -->
+  <!-- Cargamos las fuentes tipográficas habituales de artículos de control en LaTeX (STIX Two Text / Latin Modern e IBM Plex Mono) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
 
   <!-- Conecta este archivo HTML con nuestra hoja de diseño visual (styles.css) -->
   <link rel="stylesheet" href="styles.css" />
@@ -43,22 +43,8 @@
       <p class="subtitle">Simulación comparativa: Modelo de Skogestad vs. Modelo CIGR Acoplado</p>
     </div>
 
-    <!-- Bloque derecho: Barra de valores del ratón, botones de zoom e icono (?) -->
+    <!-- Bloque derecho: Icono discreto de ayuda (?) -->
     <div class="actions-block">
-      <!-- Recuadro donde aparecen los números exactos al mover el ratón por las gráficas -->
-      <!-- NO CAMBIAR id="cursorReadout" -->
-      <div id="cursorReadout" class="cursor-box">
-        Pasa el ratón sobre cualquier gráfica para leer los valores exactos
-      </div>
-
-      <!-- Grupo de botones para acercar o alejar las gráficas -->
-      <div class="zoom-group">
-        <!-- PUEDES EDITAR el texto visible ("Ampliar", "Reducir", "Ver todo"), pero NO cambies los id="..." -->
-        <button type="button" id="btnZoomIn" class="btn" title="Acercar eje de tiempo">Ampliar</button>
-        <button type="button" id="btnZoomOut" class="btn" title="Alejar eje de tiempo">Reducir</button>
-        <button type="button" id="btnZoomReset" class="btn" title="Mostrar todo el tiempo">Ver todo</button>
-      </div>
-
       <!-- Botón discreto de ayuda (?) que abre la ventana emergente explicativa -->
       <!-- NO CAMBIAR id="btnHelp" -->
       <button type="button" id="btnHelp" class="btn-help" title="Abrir guía de modelos, variables y controles" aria-label="Ayuda">?</button>
@@ -83,7 +69,7 @@
           <!-- Opción 1: Modelo de Skogestad. Si pones "checked" aquí, arrancará seleccionado este -->
           <input type="radio" name="modelSwitch" id="radSkogestad" value="skogestad" checked />
           <!-- PUEDES EDITAR el texto dentro de <label> -->
-          <label for="radSkogestad">1. Modelo Skogestad (Seco)</label>
+          <label for="radSkogestad">1. Modelo Skogestad</label>
 
           <!-- Opción 2: Modelo CIGR Acoplado -->
           <input type="radio" name="modelSwitch" id="radLatent" value="latent" />
@@ -102,112 +88,337 @@
         </label>
       </div>
 
-      <!-- CONTROL 3: Lista desplegable de escenarios climáticos exteriores -->
+      <!-- CONTROL 3: Selector redondeado desplegable de escenarios climáticos exteriores -->
       <div class="control-item">
-        <label class="control-label" for="selScenario">Escenario exterior T<sub>out</sub>(t)</label>
-        <!-- NO CAMBIAR id="selScenario" ni los value="..." de cada <option>, pero SÍ puedes editar los textos negros -->
-        <select id="selScenario" class="select-input">
+        <span class="control-label">Escenario exterior T<sub>out</sub>(t)</span>
+
+        <!-- Select oculto para mantener compatibilidad exacta con el motor de simulación -->
+        <!-- NO CAMBIAR id="selScenario" -->
+        <select id="selScenario" class="hidden" aria-hidden="true">
           <option value="skogestad">Escalones de Skogestad (0 a 74 000 s)</option>
-          <option value="invierno">Invierno Molina de Aragón (-26 °C, 96 h)</option>
-          <option value="verano">Verano Seco (+37 °C, 96 h)</option>
-          <option value="verano_humedo">Verano Húmedo Valle del Ebro (96 h)</option>
-          <option value="manual">Escalón Manual (Personalizado)</option>
+          <option value="invierno">Invierno Nominal Ene 2026 (−14.0 a +4.6 °C, 96 h)</option>
+          <option value="invierno_utopico">Invierno Utópico Extremo (−44.0 a +2.5 °C, 96 h)</option>
+          <option value="verano_tipico">Verano Típico en Aragón Jul 2025 (11.5 a 30.4 °C, 96 h)</option>
+          <option value="manual">Escalones Manuales (Personalizado)</option>
         </select>
+
+        <!-- Botón tipo píldora y menú redondeado que se despliega suavemente -->
+        <div class="custom-select" id="customScenario">
+          <button type="button" id="btnScenario" class="select-pill" aria-haspopup="listbox" aria-expanded="false">
+            <span id="lblScenario">Escalones de Skogestad (0 a 74 000 s)</span>
+            <span class="select-caret" aria-hidden="true">▾</span>
+          </button>
+
+          <!-- Lista desplegable redondeada con animación de despliegue/repliegue -->
+          <!-- PUEDES EDITAR los textos visibles, pero NO cambies data-value="..." -->
+          <ul id="menuScenario" class="select-menu hidden" role="listbox">
+            <li role="option" class="select-opt selected" data-value="skogestad">Escalones de Skogestad (0 a 74 000 s)</li>
+            <li role="option" class="select-opt" data-value="invierno">Invierno Nominal Ene 2026 (−14.0 a +4.6 °C, 96 h)</li>
+            <li role="option" class="select-opt" data-value="invierno_utopico">Invierno Utópico Extremo (−44.0 a +2.5 °C, 96 h)</li>
+            <li role="option" class="select-opt" data-value="verano_tipico">Verano Típico en Aragón Jul 2025 (11.5 a 30.4 °C, 96 h)</li>
+            <li role="option" class="select-opt" data-value="manual">Escalones Manuales (Personalizado)</li>
+          </ul>
+        </div>
       </div>
 
-      <!-- CONTROL 4: Parámetros del Escalón Manual (se ocultan solos si no eliges "Escalón Manual") -->
-      <!-- PUEDES EDITAR: min="...", max="...", step="..." (salto de la flechita) y value="..." (valor inicial) -->
-      <fieldset id="manualParams" class="manual-group hidden">
-        <div class="control-item">
-          <label class="control-label" for="inpTout0">T<sub>out</sub> inicial (°C)</label>
-          <input id="inpTout0" class="num-input" type="number" min="-40" max="45" step="1" value="0" />
+      <!-- CONTROL 4: Botón flotante de Coste Energético a la derecha del Escenario -->
+      <div class="control-item">
+        <span class="control-label">Análisis económico</span>
+        <button type="button" class="btn-chart-toggle" data-box="boxEnergy">Coste Energético (€)</button>
+      </div>
+
+      <!-- CONTROL 5: Editor avanzado de Escalones Manuales (aparece al elegir "Escalones Manuales") -->
+      <fieldset id="manualParams" class="manual-builder hidden">
+        <div class="manual-top-row">
+          <div class="control-item">
+            <label class="control-label" for="inpDurH">Duración (h)</label>
+            <input id="inpDurH" class="num-input" type="number" min="2" max="240" step="2" value="24" />
+          </div>
+          <div class="control-item hidden" id="wrapHRExt">
+            <label class="control-label" for="inpHRExt">HR exterior (%)</label>
+            <input id="inpHRExt" class="num-input" type="number" min="10" max="100" step="0.5" value="83.7" />
+          </div>
+          <div class="control-item">
+            <label class="control-label" for="selManualMode">Transición</label>
+            <select id="selManualMode" class="num-input mode-select">
+              <option value="step">Escalón puro</option>
+              <option value="ramp">Rampa suave</option>
+            </select>
+          </div>
+          <div class="control-item">
+            <span class="control-label">Plantillas rápidas</span>
+            <div class="manual-presets">
+              <button type="button" class="btn-manual-preset" data-preset="frio">Frío (−20 °C)</button>
+              <button type="button" class="btn-manual-preset" data-preset="calor">Calor (+32 °C)</button>
+              <button type="button" class="btn-manual-preset" data-preset="mixto">Frío → Calor</button>
+              <button type="button" id="btnAddStep" class="btn-add-step">+ Añadir escalón</button>
+            </div>
+          </div>
+          <div class="manual-preview-wrap" title="Vista previa del perfil T_out(t)">
+            <svg id="manualPreviewSvg" viewBox="0 0 180 46" preserveAspectRatio="none"></svg>
+          </div>
         </div>
-        <div class="control-item">
-          <label class="control-label" for="inpToutStep">T<sub>out</sub> final (°C)</label>
-          <input id="inpToutStep" class="num-input" type="number" min="-40" max="45" step="1" value="-20" />
-        </div>
-        <div class="control-item">
-          <label class="control-label" for="inpTStepH">Hora escalón (h)</label>
-          <input id="inpTStepH" class="num-input" type="number" min="0" max="200" step="1" value="4" />
-        </div>
-        <div class="control-item">
-          <label class="control-label" for="inpDurH">Duración (h)</label>
-          <input id="inpDurH" class="num-input" type="number" min="2" max="240" step="2" value="24" />
-        </div>
-        <div class="control-item">
-          <label class="control-label" for="inpHRExt">HR exterior (%)</label>
-          <input id="inpHRExt" class="num-input" type="number" min="10" max="100" step="5" value="60" />
-        </div>
+        <div id="manualStepsList" class="manual-steps-list"></div>
       </fieldset>
-
-      <!-- CONTROL 5: Auto-escala vertical Y y botón de restaurar valores por defecto -->
-      <div class="control-item control-right">
-        <span class="control-label">Ajuste de ejes</span>
-        <div class="inline-actions">
-          <label class="check-label" for="chkAutoY">
-            <input type="checkbox" id="chkAutoY" />
-            <span>Auto-escala Y</span>
-          </label>
-          <button type="button" id="btnResetDefaults" class="btn">Restaurar</button>
-        </div>
-      </div>
 
     </section>
 
     <!-- ----------------------------------------------------------------------
-         2B. ZONA DE GRÁFICAS: Las 4 gráficas alineadas verticalmente
+         2B. BOTONES PARA ABRIR / SUPERPONER LAS GRÁFICAS FLOTANTES
+         ----------------------------------------------------------------------
+         Al pulsar cada botón se abre (o cierra) un rectángulo flotante
+         superpuesto encima de la página. Puedes arrastrarlo desde su título.
+         NO CAMBIAR data-box="..." porque app.js lo usa para saber qué caja abrir.
+    -->
+    <section class="chart-launcher" aria-label="Selector de gráficas flotantes">
+      <span class="control-label">Gráficas superpuestas (pulsa para abrir / cerrar):</span>
+      <div class="launcher-buttons">
+        <!-- PUEDES EDITAR los textos de los botones, pero NO cambies data-box="..." -->
+        <button type="button" class="btn-chart-toggle" data-box="boxTemp">Fig. 1: Temperaturas T / T<sub>out</sub></button>
+        <button type="button" class="btn-chart-toggle" data-box="boxCO2">Fig. 2: Calidad del Aire (CO₂)</button>
+        <button type="button" class="btn-chart-toggle hidden" id="btnToggleLatent" data-box="boxLatent">Fig. 3: Psicrometría (RH / THI / Leche)</button>
+        <button type="button" class="btn-chart-toggle" id="btnToggleControl" data-box="boxControl">Fig. 3: Actuadores (u₁, u₂)</button>
+        <button type="button" id="btnCloseAllCharts" class="btn btn-close-all">Cerrar todas</button>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------------------------------
+         2D. GEMELO DIGITAL 3D DEL ESTABLO + REPRODUCTOR TEMPORAL (60 s)
+         ---------------------------------------------------------------------- -->
+    <section class="barn3d-panel" aria-label="Simulador 3D del establo y reproducción temporal">
+
+      <!-- Barra de reproducción temporal (Play / Pausa / Reiniciar + línea de tiempo de 1 minuto) -->
+      <div class="barn3d-player">
+        <div class="player-buttons">
+          <button type="button" id="btnPlay3D" class="btn-play-3d" title="Reproducir toda la simulación en 1 minuto">▶ Play (1 min)</button>
+          <button type="button" id="btnReset3D" class="btn-reset-3d" title="Volver a t = 0">↺ Reiniciar</button>
+        </div>
+
+        <div class="player-timeline">
+          <input type="range" id="sliderTime3D" min="0" max="1000" step="1" value="0" aria-label="Línea de tiempo de la simulación" />
+          <div class="player-time-labels">
+            <span id="lblSimTime">t = 0 s / 74 000 s</span>
+            <span id="lblLoop3D" class="loop-pill">Lazo: NOMINAL</span>
+            <span id="lblRealTime">00:00 / 01:00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lectura en vivo de las unidades de control y variables climáticas -->
+      <div class="barn3d-telemetry is-dry" id="telemetryBar">
+        <div class="act-card act-u1">
+          <div class="act-head"><span>u₁ Ventilación</span><strong id="val3Du1">50.0 %</strong></div>
+          <div class="act-bar"><div id="bar3Du1" style="width:50%"></div></div>
+          <small id="sub3Du1">q = 7.55 m³/s</small>
+        </div>
+        <div class="act-card act-u2">
+          <div class="act-head"><span>u₂ Calefacción</span><strong id="val3Du2">0.0 %</strong></div>
+          <div class="act-bar"><div id="bar3Du2" style="width:0%"></div></div>
+          <small id="sub3Du2">Q<sub>h</sub> = 0.0 kW</small>
+        </div>
+        <div class="act-card act-u3 hidden" id="card3Du3">
+          <div class="act-head"><span>u₃ Nebulización</span><strong id="val3Du3">0.0 %</strong></div>
+          <div class="act-bar"><div id="bar3Du3" style="width:0%"></div></div>
+          <small id="sub3Du3">m<sub>neb</sub> = 0 L/h</small>
+        </div>
+        <div class="act-card act-env">
+          <div class="env-grid">
+            <span>T<sub>out</sub>: <strong id="val3DTout">0.0 °C</strong></span>
+            <span>T<sub>in</sub>: <strong id="val3DTin">7.2 °C</strong></span>
+            <span>CO₂: <strong id="val3DCO2">950 ppm</strong></span>
+            <span id="wrap3DRH" class="hidden">HR: <strong id="val3DRH">73.0 %</strong></span>
+          </div>
+          <div class="thi-row hidden" id="wrap3DTHI" title="Índice de Temperatura y Humedad (bienestar vacuno)">
+            <span class="thi-left"><i id="dot3DTHI" class="thi-dot"></i>THI: <strong id="val3DTHI">47.2</strong></span>
+            <span id="txt3DTHI" class="thi-badge">Confort térmico</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector de vistas de cámara y modo de cubierta -->
+      <div class="barn3d-views">
+        <div class="views-group">
+          <span class="control-label">Vista 3D:</span>
+          <button type="button" class="btn-view-3d active" data-cam="overview">Vista 3/4</button>
+          <button type="button" class="btn-view-3d" data-cam="zenith">Cenital</button>
+          <button type="button" class="btn-view-3d" data-cam="interior">Pasillo Interior</button>
+          <button type="button" class="btn-view-3d" data-cam="fans">Extractores u₁</button>
+          <button type="button" class="btn-view-3d" data-cam="heaters">Aerotermo u₂</button>
+          <button type="button" class="btn-view-3d hidden" id="btnCamMisting" data-cam="misting">Nebulización u₃</button>
+        </div>
+        <div class="views-group">
+          <span class="control-label">Cubierta:</span>
+          <button type="button" class="btn-roof-3d active" data-roof="open">Sin techo</button>
+          <button type="button" class="btn-roof-3d" data-roof="cutaway">Corte</button>
+          <button type="button" class="btn-roof-3d" data-roof="semitransp">Semi-transp.</button>
+          <button type="button" class="btn-roof-3d" data-roof="closed">Cerrada</button>
+        </div>
+      </div>
+
+      <!-- Contenedor del modelo 3D embebido desde establo_tfg_3d -->
+      <div class="barn3d-frame-wrap">
+        <iframe
+          id="iframeBarn3D"
+          src="establo_tfg_3d/establo_tfg_simulador_3d.html?embed=1&cam=overview&roof=open&misting=0"
+          title="Gemelo Digital 3D del Establo Lechero"
+          allowfullscreen
+        ></iframe>
+      </div>
+    </section>
+
+    <!-- ----------------------------------------------------------------------
+         2C. RECTÁNGULOS FLOTANTES DE GRÁFICAS (SE SUPERPONEN SOBRE LA PÁGINA)
          ----------------------------------------------------------------------
          PUEDES EDITAR:
+         - Si quitas la palabra "hidden" de class="...", esa gráfica arrancará abierta.
          - Los títulos dentro de <h2>...</h2>.
-         - La altura de cada gráfica cambiando height="210" en la etiqueta <canvas>.
+         - El tamaño inicial en styles.css (clase .floating-chart).
     -->
-    <section class="charts-stack" aria-label="Gráficas de resultados">
+    <section class="floating-charts-layer" aria-label="Gráficas de resultados">
 
-      <!-- GRÁFICA 1: Temperaturas Interior y Exterior -->
-      <article class="chart-box">
-        <header class="chart-header">
-          <h2>1. Temperatura Interior T (°C) y Temperatura Exterior T<sub>out</sub> (°C)</h2>
-          <!-- Aquí app.js coloca automáticamente los cuadritos de color de la leyenda -->
-          <div class="legend" id="legendTemp"></div>
+      <!-- GRÁFICA 1: Temperaturas Interior y Exterior (arranca cerrada con "hidden") -->
+      <article class="chart-box floating-chart hidden" id="boxTemp" style="top: 195px; left: 40px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover el rectángulo">
+          <h2>1. Temperatura Interior T (°C) y Exterior T<sub>out</sub> (°C)</h2>
+          <div class="chart-header-right">
+            <!-- Aquí app.js coloca automáticamente los cuadritos de color de la leyenda -->
+            <div class="legend" id="legendTemp"></div>
+            <!-- Botones minimalistas de zoom (+, -, casa) y cierre (×) -->
+            <div class="chart-zoom-group">
+              <button type="button" class="btn-chart-zoom" data-zoom="in" title="Ampliar (+)">+</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="out" title="Disminuir (−)">−</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="mat" title="Descargar datos para MATLAB (.mat)" aria-label="Descargar archivo .mat"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5 8 10.5l3-3"/><path d="M3 13h10"/></svg></button>
+              <button type="button" class="btn-chart-zoom" data-zoom="reset" title="Ver todo (inicio)"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4.5 6.5V13h7V6.5"/></svg></button>
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxTemp" aria-label="Cerrar gráfica 1">×</button>
+          </div>
         </header>
         <div class="canvas-wrap">
-          <canvas id="chartTemp" width="1280" height="215"></canvas>
+          <canvas id="chartTemp" width="900" height="230"></canvas>
         </div>
       </article>
 
-      <!-- GRÁFICA 2: Concentración de CO2 -->
-      <article class="chart-box">
-        <header class="chart-header">
+      <!-- GRÁFICA 2: Concentración de CO2 (arranca cerrada con "hidden") -->
+      <article class="chart-box floating-chart hidden" id="boxCO2" style="top: 230px; left: 95px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover el rectángulo">
           <h2>2. Calidad del Aire — Concentración de CO₂ Interior (ppm)</h2>
-          <div class="legend" id="legendCO2"></div>
+          <div class="chart-header-right">
+            <div class="legend" id="legendCO2"></div>
+            <div class="chart-zoom-group">
+              <button type="button" class="btn-chart-zoom" data-zoom="in" title="Ampliar (+)">+</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="out" title="Disminuir (−)">−</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="mat" title="Descargar datos para MATLAB (.mat)" aria-label="Descargar archivo .mat"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5 8 10.5l3-3"/><path d="M3 13h10"/></svg></button>
+              <button type="button" class="btn-chart-zoom" data-zoom="reset" title="Ver todo (inicio)"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4.5 6.5V13h7V6.5"/></svg></button>
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxCO2" aria-label="Cerrar gráfica 2">×</button>
+          </div>
         </header>
         <div class="canvas-wrap">
-          <canvas id="chartCO2" width="1280" height="195"></canvas>
+          <canvas id="chartCO2" width="900" height="220"></canvas>
         </div>
       </article>
 
-      <!-- GRÁFICA 3: Humedad Relativa, THI y Leche (se muestra solo cuando está activo el Modelo CIGR) -->
-      <article class="chart-box hidden" id="boxLatent">
-        <header class="chart-header">
+      <!-- GRÁFICA 3: Humedad Relativa, THI y Leche (exclusiva del Modelo CIGR) -->
+      <article class="chart-box floating-chart hidden" id="boxLatent" style="top: 265px; left: 150px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover el rectángulo">
           <h2>
-            3. Psicrometría y Bienestar — Humedad Relativa RH (%), Índice THI y Leche Y₁
+            3. Psicrometría — Humedad Relativa RH (%), THI y Leche Y₁
             <small id="latentNote" class="chart-note"></small>
           </h2>
-          <div class="legend" id="legendLatent"></div>
+          <div class="chart-header-right">
+            <div class="legend" id="legendLatent"></div>
+            <div class="chart-zoom-group">
+              <button type="button" class="btn-chart-zoom" data-zoom="in" title="Ampliar (+)">+</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="out" title="Disminuir (−)">−</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="mat" title="Descargar datos para MATLAB (.mat)" aria-label="Descargar archivo .mat"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5 8 10.5l3-3"/><path d="M3 13h10"/></svg></button>
+              <button type="button" class="btn-chart-zoom" data-zoom="reset" title="Ver todo (inicio)"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4.5 6.5V13h7V6.5"/></svg></button>
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxLatent" aria-label="Cerrar gráfica 3">×</button>
+          </div>
         </header>
         <div class="canvas-wrap">
-          <canvas id="chartLatent" width="1280" height="205"></canvas>
+          <canvas id="chartLatent" width="900" height="220"></canvas>
         </div>
       </article>
 
       <!-- GRÁFICA 4: Señales de los actuadores u1, u2 y u3 -->
-      <article class="chart-box">
-        <header class="chart-header">
-          <h2>4. Señales de Control — Ventilación u₁ (%), Calefacción u₂ (%) y Nebulización u₃ (%)</h2>
-          <div class="legend" id="legendControl"></div>
+      <article class="chart-box floating-chart hidden" id="boxControl" style="top: 300px; left: 205px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover el rectángulo">
+          <h2 id="titleControl">3. Señales de Control — Ventilación u₁ (%) y Calefacción u₂ (%)</h2>
+          <div class="chart-header-right">
+            <div class="legend" id="legendControl"></div>
+            <div class="chart-zoom-group">
+              <button type="button" class="btn-chart-zoom" data-zoom="in" title="Ampliar (+)">+</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="out" title="Disminuir (−)">−</button>
+              <button type="button" class="btn-chart-zoom" data-zoom="mat" title="Descargar datos para MATLAB (.mat)" aria-label="Descargar archivo .mat"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5"/><path d="M5 7.5 8 10.5l3-3"/><path d="M3 13h10"/></svg></button>
+              <button type="button" class="btn-chart-zoom" data-zoom="reset" title="Ver todo (inicio)"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5 8 3l5.5 4.5"/><path d="M4.5 6.5V13h7V6.5"/></svg></button>
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxControl" aria-label="Cerrar gráfica 4">×</button>
+          </div>
         </header>
         <div class="canvas-wrap">
-          <canvas id="chartControl" width="1280" height="205"></canvas>
+          <canvas id="chartControl" width="900" height="220"></canvas>
+        </div>
+      </article>
+
+      <!-- VENTANA FLOTANTE 5: Comparativa de Coste Energético (Estándar sin ARC vs. Modelo ARC) -->
+      <article class="chart-box floating-chart floating-energy hidden" id="boxEnergy" style="top: 185px; left: 120px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover la ventana">
+          <h2>Coste Energético — Control Estándar (sin ARC) vs. Modelo ARC</h2>
+          <div class="chart-header-right">
+            <div class="chart-zoom-group energy-tariff-wrap">
+              <label for="inpTarifa" class="control-label">Tarifa (€/kWh):</label>
+              <input id="inpTarifa" class="num-input tariff-input" type="number" min="0.01" max="2" step="0.01" value="0.18" />
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxEnergy" aria-label="Cerrar coste energético">×</button>
+          </div>
+        </header>
+        <div class="energy-modal-body">
+          <div class="barn3d-energy">
+            <div class="energy-card energy-std">
+              <div class="energy-head"><span>Estándar (sin ARC)</span><strong id="valCostStdTot">0.00 €</strong></div>
+              <div class="energy-sub"><span id="valKwhStdTot">Total: 0.0 kWh</span><span id="valCostStdNow">Acumulado t: 0.00 €</span></div>
+            </div>
+            <div class="energy-card energy-arc">
+              <div class="energy-head"><span>Modelo ARC</span><strong id="valCostArcTot">0.00 €</strong></div>
+              <div class="energy-sub"><span id="valKwhArcTot">Total: 0.0 kWh</span><span id="valCostArcNow">Acumulado t: 0.00 €</span></div>
+            </div>
+            <div class="energy-card energy-save">
+              <div class="energy-head"><span>Ahorro con ARC</span><strong id="valSaveEur">0.00 € (0.0 %)</strong></div>
+              <div class="energy-sub"><span id="valSaveKwh">0.0 kWh ahorrados</span><span>Base comparativa real</span></div>
+            </div>
+          </div>
+
+          <table class="energy-table">
+            <thead>
+              <tr>
+                <th>Actuador</th>
+                <th>Estándar sin ARC</th>
+                <th>Modelo ARC</th>
+                <th>Diferencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>u₁ Ventilación (3.0 kW máx.)</td>
+                <td id="tdStdVent">0.0 kWh (0.00 €)</td>
+                <td id="tdArcVent">0.0 kWh (0.00 €)</td>
+                <td id="tdDifVent">0.00 €</td>
+              </tr>
+              <tr>
+                <td>u₂ Calefacción (50.0 kW máx.)</td>
+                <td id="tdStdCal">0.0 kWh (0.00 €)</td>
+                <td id="tdArcCal">0.0 kWh (0.00 €)</td>
+                <td id="tdDifCal">0.00 €</td>
+              </tr>
+              <tr id="rowEnergyNeb" class="hidden">
+                <td>u₃ Nebulización (1.5 kW máx.)</td>
+                <td id="tdStdNeb">0.0 kWh (0.00 €)</td>
+                <td id="tdArcNeb">0.0 kWh (0.00 €)</td>
+                <td id="tdDifNeb">0.00 €</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </article>
 
@@ -266,7 +477,7 @@
           <h3>3. ¿Cómo usar los controles y el zoom?</h3>
           <ul>
             <li><strong>Cambiar o comparar modelos:</strong> Usa los botones superiores para ver cada modelo por separado, o marca la casilla <em>"Superponer ambos modelos"</em> para comparar en la misma gráfica las curvas del Modelo CIGR (línea continua) frente al Modelo de Skogestad (línea discontinua).</li>
-            <li><strong>Escenario exterior:</strong> Elige entre el ensayo académico de escalones de Skogestad (74 000 s), episodios climáticos reales de 96 horas (Invierno o Verano) o un <em>Escalón Manual</em> donde tú eliges la temperatura inicial, la final y la hora del cambio.</li>
+            <li><strong>Escenario exterior:</strong> Elige entre el ensayo académico de escalones de Skogestad (74 000 s), el episodio horario real de 96 horas de <em>Invierno Nominal Ene 2026</em> (−14.0 a +4.6 °C), el <em>Invierno Utópico Extremo</em> con la misma tendencia superando −40 °C (−44.0 a +2.5 °C) o un perfil de <em>Escalones Manuales</em> personalizado.</li>
             <li><strong>Inspección y Zoom:</strong> Mueve el ratón sobre cualquier gráfica para leer los valores exactos en la barra superior. Arrastra con el clic izquierdo sobre un tramo de la gráfica (o gira la rueda del ratón) para ampliar esa zona; haz <strong>doble clic</strong> sobre la gráfica o pulsa <em>"Ver todo"</em> para volver a la vista completa.</li>
           </ul>
         </section>

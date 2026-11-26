@@ -14,20 +14,20 @@
 */
 
 :root {
-  /* PUEDES EDITAR ESTOS COLORES (códigos hexadecimales con #): */
-  --bg-page: #f5f3ee;        /* Color de fondo general de la página (papel técnico claro) */
-  --bg-panel: #ffffff;       /* Color de fondo de las barras y cajas de gráficas (blanco puro) */
-  --bg-subtle: #ede9e0;      /* Color gris/crema suave para botones o fondos secundarios */
-  --border-light: #d4cfc4;   /* Color de las líneas finas que separan las cajas */
-  --border-strong: #1c1b18;  /* Color de los bordes principales oscuros */
-  --text-main: #181715;      /* Color principal de las letras (negro carbón) */
-  --text-muted: #5e5a52;     /* Color gris oscuro para textos secundarios y etiquetas */
-  --accent: #1b4965;         /* Color azul técnico para elementos activos o destacados */
+  /* PUEDES EDITAR ESTOS COLORES (paleta clásica de artículo LaTeX / IFAC / IEEE): */
+  --bg-page: #ffffff;        /* Fondo blanco puro de papel de artículo LaTeX */
+  --bg-panel: #ffffff;       /* Fondo blanco para cajas y gráficas */
+  --bg-subtle: #f4f4f4;      /* Gris neutro muy suave para botones al pasar el ratón */
+  --border-light: #c8c8c8;   /* Líneas finas grises de separación */
+  --border-strong: #000000;  /* Bordes negros firmes (estilo filetes booktabs de LaTeX) */
+  --text-main: #000000;      /* Tinta negra estándar de imprenta */
+  --text-muted: #4d4d4d;     /* Gris oscuro para etiquetas y subtítulos */
+  --accent: #0072bd;         /* Azul clásico de gráficas científicas (MATLAB / pgfplots) */
 
-  /* PUEDES EDITAR LAS FUENTES TIPOGRÁFICAS: */
-  --font-title: "Newsreader", Georgia, serif;                  /* Fuente editorial para títulos */
-  --font-ui: "Space Grotesk", -apple-system, sans-serif;       /* Fuente limpia para botones y etiquetas */
-  --font-mono: "IBM Plex Mono", Consolas, monospace;           /* Fuente técnica para números y ejes */
+  /* PUEDES EDITAR LAS FUENTES TIPOGRÁFICAS (estilo Computer Modern / STIX de LaTeX): */
+  --font-title: "Latin Modern Roman", "CMU Serif", "STIX Two Text", "Times New Roman", serif;
+  --font-ui: "Latin Modern Roman", "CMU Serif", "STIX Two Text", "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", "Latin Modern Mono", Consolas, monospace;
 }
 
 /* Elimina márgenes por defecto del navegador para que todas las cajas midan exacto */
@@ -39,10 +39,10 @@
 
 /* Estilo base de toda la ventana */
 body {
-  background-color: var(--bg-page); /* Usa el color de fondo definido arriba */
-  color: var(--text-main);          /* Usa el color de letra principal */
-  font-family: var(--font-ui);      /* Fuente por defecto para los controles */
-  font-size: 14px;                  /* PUEDES EDITAR: tamaño base de letra de toda la web */
+  background-color: var(--bg-page); /* Fondo blanco de artículo */
+  color: var(--text-main);          /* Tinta negra */
+  font-family: var(--font-ui);      /* Tipografía serif académica estilo LaTeX */
+  font-size: 15px;                  /* PUEDES EDITAR: tamaño base de letra (15px equivale a ~11pt en papel) */
   line-height: 1.45;                /* Separación vertical entre líneas de texto */
 }
 
@@ -80,29 +80,20 @@ body {
   color: var(--text-muted);       /* Color gris suave */
 }
 
-/* Contenedor derecho de la cabecera (lectura del cursor + botones de zoom + botón ?) */
+/* Contenedor derecho de la cabecera (botones de zoom + botón ?) */
 .actions-block {
   display: flex;
   align-items: center;
-  gap: 0.6rem;                    /* PUEDES EDITAR: separación entre el recuadro de números y los botones */
+  gap: 0.6rem;                    /* PUEDES EDITAR: separación entre botones */
   flex-wrap: wrap;
-}
-
-/* Recuadro donde se leen los valores exactos al mover el ratón por las gráficas */
-.cursor-box {
-  font-family: var(--font-mono);             /* Fuente monoespaciada para que los números no bailen */
-  font-size: 0.76rem;                        /* PUEDES EDITAR: tamaño de los números del cursor */
-  background-color: var(--bg-page);          /* Fondo crema suave */
-  border: 1px solid var(--border-light);     /* Borde fino */
-  padding: 0.4rem 0.75rem;                   /* Espacio interior */
-  min-width: 440px;                          /* PUEDES EDITAR: ancho mínimo de la caja de lectura */
-  color: var(--text-main);
 }
 
 /* Grupo de los 3 botones de zoom pegados en bloque */
 .zoom-group {
   display: inline-flex;
   border: 1px solid var(--border-strong);    /* Borde exterior del grupo de botones */
+  border-radius: 8px;                        /* Esquinas redondeadas en todo el grupo */
+  overflow: hidden;                          /* Recorta los botones interiores para que sigan la curva */
 }
 
 /* Estilo general de los botones ("Ampliar", "Reducir", "Ver todo", "Restaurar") */
@@ -124,21 +115,17 @@ body {
   border-right: none;
 }
 
-/* El botón "Restaurar" va suelto, así que le ponemos borde completo */
-#btnResetDefaults {
-  border: 1px solid var(--border-strong);
-}
-
 /* Color cuando pasas el ratón por encima de un botón */
 .btn:hover {
   background-color: var(--bg-subtle);
 }
 
-/* Botón discreto de Ayuda (?) */
+/* Botón discreto de Ayuda (?) circular */
 .btn-help {
   width: 30px;                               /* PUEDES EDITAR: ancho del botón ? */
   height: 30px;                              /* PUEDES EDITAR: alto del botón ? */
   border: 1px solid var(--border-strong);
+  border-radius: 999px;                      /* 999px lo convierte en un círculo perfecto */
   background-color: var(--text-main);        /* Fondo oscuro para identificarlo rápido */
   color: var(--bg-panel);                    /* Signo ? en blanco */
   font-family: var(--font-title);
@@ -170,8 +157,9 @@ body {
 .control-bar {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-strong);
+  border-radius: 12px;                       /* PUEDES EDITAR: redondeado de la barra de controles */
   padding: 0.75rem 1rem;                     /* PUEDES EDITAR: aire interior de la barra de controles */
-  margin-bottom: 0.9rem;                     /* Separación entre la barra de controles y la primera gráfica */
+  margin-bottom: 0.9rem;                     /* Separación entre la barra de controles y los botones */
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;                     /* Alinea todos los controles por su base */
@@ -192,15 +180,17 @@ body {
 
 /* Texto pequeño encima de cada control ("Modelo físico", "Comparativa", etc.) */
 .control-label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;                         /* PUEDES EDITAR: tamaño del título pequeño de cada control */
+  font-family: var(--font-ui);
+  font-size: 0.78rem;                        /* PUEDES EDITAR: tamaño del título pequeño de cada control */
   color: var(--text-muted);
 }
 
-/* Conmutador doble entre "1. Modelo Skogestad" y "2. Modelo CIGR Acoplado" */
+/* Conmutador doble redondeado entre "1. Modelo Skogestad" y "2. Modelo CIGR Acoplado" */
 .model-switch {
   display: inline-flex;
   border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  overflow: hidden;
   background-color: var(--bg-page);
 }
 
@@ -236,13 +226,14 @@ body {
   cursor: default;
 }
 
-/* Casillas de verificación ("Superponer ambos modelos" y "Auto-escala Y") */
+/* Casillas de verificación redondeadas ("Superponer ambos modelos" y "Auto-escala Y") */
 .check-label {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.35rem 0.65rem;
+  padding: 0.35rem 0.78rem;
   border: 1px solid var(--border-light);
+  border-radius: 999px;
   background-color: var(--bg-page);
   font-size: 0.8rem;
   cursor: pointer;
@@ -256,34 +247,237 @@ body {
   cursor: pointer;
 }
 
-/* Menú desplegable de escenarios climáticos */
-.select-input {
+/* Selector personalizado redondeado de escenarios climáticos */
+.custom-select {
+  position: relative;                        /* Sirve de ancla para que el menú flote justo debajo */
+}
+
+/* Botón tipo píldora del selector de escenarios */
+.select-pill {
   font-family: var(--font-ui);
   font-size: 0.8rem;
-  padding: 0.36rem 0.6rem;
+  font-weight: 500;
+  padding: 0.36rem 0.85rem;
   border: 1px solid var(--border-strong);
+  border-radius: 999px;                      /* Forma redondeada tipo píldora */
   background-color: var(--bg-panel);
   color: var(--text-main);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  transition: background-color 0.14s ease, transform 0.12s ease;
 }
 
-/* Grupo de cajitas numéricas para el "Escalón Manual" */
-.manual-group {
+.select-pill:hover {
+  background-color: var(--bg-subtle);
+}
+
+.select-pill:active {
+  transform: translateY(1px);
+}
+
+/* Flechita que rota suavemente al abrir el selector */
+.select-caret {
+  font-size: 0.78rem;
+  transition: transform 0.22s ease;
+}
+
+.custom-select.open .select-caret {
+  transform: rotate(180deg);
+}
+
+/* Menú flotante redondeado que se despliega desde el botón del selector */
+.select-menu {
+  position: absolute;
+  top: calc(100% + 6px);                     /* Aparece 6px por debajo del botón píldora */
+  left: 0;
+  min-width: 100%;
+  width: max-content;
+  list-style: none;
+  background-color: var(--bg-panel);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;                       /* Esquinas redondeadas igual que las gráficas */
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+  padding: 0.35rem;
+  z-index: 60;                               /* Por encima de la barra y las gráficas */
+
+  /* Animación de despliegue/repliegue hacia el botón */
+  opacity: 0;
+  transform: translateY(-8px) scale(0.94);
+  transform-origin: top center;
+  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.select-menu.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Cada opción dentro del menú desplegable */
+.select-opt {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  padding: 0.42rem 0.75rem;
+  border-radius: 9px;                        /* Opciones también redondeadas al pasar el ratón */
+  cursor: pointer;
+  color: var(--text-main);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.select-opt:hover {
+  background-color: var(--bg-subtle);
+}
+
+/* Opción actualmente elegida */
+.select-opt.selected {
+  background-color: var(--text-main);
+  color: var(--bg-panel);
+  font-weight: 500;
+}
+
+/* Editor visual de Escalones Manuales */
+.manual-builder {
+  flex-basis: 100%;
+  border: none;
+  border-top: 1px dashed var(--border-light);
+  padding-top: 0.7rem;
+  margin-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.manual-top-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem;
-  border: none;
-  border-left: 2px solid var(--accent);      /* Línea vertical azul que agrupa los datos manuales */
-  padding-left: 0.75rem;
+  align-items: flex-end;
+  gap: 0.65rem 0.9rem;
+}
+
+.mode-select {
+  width: 122px;
+  cursor: pointer;
+}
+
+.manual-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.btn-manual-preset,
+.btn-add-step {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  padding: 0.3rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-manual-preset:hover {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.btn-add-step {
+  border-color: var(--border-strong);
+  background-color: var(--text-main);
+  color: var(--bg-panel);
+  font-weight: 500;
+}
+
+.btn-add-step:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.manual-preview-wrap {
+  margin-left: auto;
+  width: 185px;
+  height: 46px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background-color: #fafafa;
+  padding: 2px;
+  overflow: hidden;
+}
+
+.manual-preview-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.manual-steps-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  background-color: #fafafa;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.step-chip strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.step-chip input {
+  width: 56px;
+  padding: 0.18rem 0.32rem;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+}
+
+.btn-del-step {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-del-step:hover {
+  background-color: #fee2e2;
+  color: #dc2626;
 }
 
 /* Cajita donde escribes números (Tout inicial, Tout final, etc.) */
 .num-input {
   width: 78px;                               /* PUEDES EDITAR: ancho de las cajitas de números */
   padding: 0.34rem 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.84rem;
   border: 1px solid var(--border-light);
+  border-radius: 6px;
   background-color: var(--bg-panel);
   color: var(--text-main);
 }
@@ -295,29 +489,171 @@ body {
 }
 
 /* ============================================================================
-   3. PILA DE LAS 4 GRÁFICAS (.charts-stack y .chart-box)
+   3. BOTONERA DE GRÁFICAS Y RECTÁNGULOS FLOTANTES SUPERPUESTOS
    ============================================================================ */
-.charts-stack {
+/* Barra con los botones que abren y cierran cada gráfica (siempre en 2 filas limpias) */
+.chart-launcher {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;                       /* Esquinas redondeadas en la barra de botones */
+  padding: 0.65rem 1rem;
+  display: flex;
+  flex-direction: column;                    /* Etiqueta arriba y botones debajo siempre alineados igual */
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.launcher-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;                              /* PUEDES EDITAR: espacio entre los botones */
+  align-items: center;
+}
+
+/* Aspecto de cada botón de gráfica ("Fig. 1...", "Fig. 2...") */
+.btn-chart-toggle {
+  font-family: var(--font-ui);
+  font-size: 0.84rem;                        /* PUEDES EDITAR: tamaño de letra del botón */
+  font-weight: 500;
+  padding: 0.38rem 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;                      /* Forma de píldora redondeada */
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-chart-toggle:hover {
+  background-color: var(--bg-subtle);
+}
+
+/* Cuando la gráfica correspondiente está abierta, su botón se marca en negro */
+.btn-chart-toggle.active {
+  background-color: var(--text-main);
+  color: var(--bg-panel);
+}
+
+/* Botón discreto de "Cerrar todas" */
+.btn-close-all {
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  color: var(--text-muted);
+  margin-left: 0.4rem;
+}
+
+/* Rectángulo flotante redondeado, arrastrable y agrandable desde su esquina inferior derecha */
+.floating-chart {
+  position: fixed;                           /* Saca la caja del flujo normal para que flote encima */
+  z-index: 40;                               /* Nivel de profundidad: queda por encima del resto de la web */
+  width: min(760px, 92vw);                   /* PUEDES EDITAR: ancho inicial de la ventana flotante */
+  height: 295px;                             /* PUEDES EDITAR: alto inicial de la ventana flotante */
+  min-width: 400px;                          /* Ancho mínimo al encogerla */
+  min-height: 210px;                         /* Alto mínimo al encogerla */
+  max-width: 96vw;
+  max-height: 88vh;
+  resize: both;                              /* Permite agrandar/encoger tirando de la esquina inferior derecha */
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;                              /* PUEDES EDITAR: separación vertical entre una gráfica y la siguiente */
-}
-
-/* Caja individual de cada gráfica */
-.chart-box {
   background-color: var(--bg-panel);
-  border: 1px solid var(--border-light);
-  padding: 0.55rem 0.85rem 0.5rem;           /* Espacio interior alrededor de la gráfica */
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12);
+  padding: 0.6rem 0.9rem 0.75rem;
+
+  /* ANIMACIÓN DE ABSORCIÓN Y EXPULSIÓN */
+  transform-origin: center center;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Cabecera de cada gráfica (título a la izquierda y leyenda de colores a la derecha) */
+/* Estado abierto del rectángulo flotante (100% visible y en su tamaño real) */
+.floating-chart.is-open {
+  opacity: 1;
+  transform: translateY(0) scaleY(1);
+}
+
+/* Pequeño efecto de pulsación física al hacer clic en los botones */
+.btn-chart-toggle:active {
+  transform: translateY(1px);
+}
+
+/* Cabecera de cada rectángulo flotante (sirve para arrastrar con el ratón) */
 .chart-header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.35rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.drag-handle {
+  cursor: move;                              /* Muestra el cursor de mover al pasar por el título */
+  user-select: none;                         /* Evita que se seleccione texto azul al arrastrar */
+}
+
+.chart-header-right {
+  display: contents;                         /* Permite ordenar leyenda y botones en filas separadas */
+}
+
+.chart-header h2 {
+  order: 1;
+  margin-right: auto;                        /* Mantiene el título a la izquierda y los botones arriba a la derecha */
+}
+
+/* Botones minimalistas de zoom (+, -, casa) siempre en la fila superior */
+.chart-zoom-group {
+  order: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.btn-chart-zoom {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--text-main);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-chart-zoom:hover {
+  background-color: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--bg-panel);
+}
+
+/* Botón X circular para cerrar un rectángulo individual (siempre en la fila superior derecha) */
+.btn-box-close {
+  order: 3;
+  background: none;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 0.1rem 0.42rem;
+  cursor: pointer;
+  color: var(--text-main);
+}
+
+.btn-box-close:hover {
+  background-color: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--bg-panel);
 }
 
 /* Título de cada gráfica ("1. Temperatura Interior...", etc.) */
@@ -329,27 +665,40 @@ body {
 }
 
 .chart-note {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
   font-weight: 400;
   color: var(--text-muted);
   margin-left: 0.35rem;
 }
 
-/* Leyenda de colores arriba a la derecha de cada gráfica */
+/* Leyenda de colores en su propia fila limpia debajo del título (misma tipografía LaTeX) */
 .legend {
+  order: 4;
+  flex-basis: 100%;                          /* Ocupa todo el ancho en la fila inferior para no mezclarse con los botones */
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
-.legend span {
+.legend > span {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
+}
+
+/* Mantiene pegado el subíndice (out, in) a la letra T sin separarlo */
+.legend .leg-txt {
+  display: inline;
+}
+
+.legend sub {
+  font-size: 0.74em;
+  vertical-align: sub;
+  line-height: 0;
 }
 
 /* Rayita de color que acompaña a cada nombre en la leyenda */
@@ -366,18 +715,22 @@ body {
   background: transparent !important;
 }
 
-/* Marco que envuelve el lienzo (<canvas>) donde se pintan las curvas */
+/* Marco redondeado que se estira al agrandar la ventana flotante */
 .canvas-wrap {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  border: 1px solid #e5e0d5;
+  border: 1px solid #000000;
+  border-radius: 10px;
+  overflow: hidden;
   background-color: #ffffff;
 }
 
 .canvas-wrap canvas {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
-  cursor: crosshair;                         /* Pone el cursor en forma de cruz de precisión sobre la gráfica */
+  cursor: crosshair;                         /* Cursor de precisión sobre la gráfica */
 }
 
 /* ============================================================================
@@ -399,6 +752,8 @@ body {
 .modal-window {
   background-color: var(--bg-panel);
   border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
   max-width: 720px;                          /* PUEDES EDITAR: ancho máximo de la ventana de ayuda */
   width: 100%;
   max-height: 85vh;                          /* Altura máxima (85% de la pantalla); si hay más texto, sale barra de scroll */
@@ -470,10 +825,409 @@ body {
   color: var(--text-main);
 }
 
-.help-section code {
+.modal-body code {
   font-family: var(--font-mono);
   font-size: 0.78rem;
   background-color: var(--bg-page);
   padding: 0.05rem 0.3rem;
   border: 1px solid var(--border-light);
+}
+
+/* ============================================================================
+   5. PANEL DEL GEMELO DIGITAL 3D Y REPRODUCTOR TEMPORAL (60 s)
+   ============================================================================ */
+.barn3d-panel {
+  margin-top: 0.9rem;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  padding: 0.85rem 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.barn3d-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem 1.1rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.player-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn-play-3d,
+.btn-reset-3d {
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.btn-play-3d {
+  background-color: var(--text-main);
+  color: var(--bg-panel);
+  min-width: 128px;
+}
+
+.btn-play-3d:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.btn-play-3d.is-playing {
+  background-color: #c83e2b;
+  border-color: #c83e2b;
+}
+
+.btn-reset-3d {
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+}
+
+.btn-reset-3d:hover {
+  background-color: var(--bg-subtle);
+}
+
+.player-timeline {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.player-timeline input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.player-time-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.loop-pill {
+  padding: 0.08rem 0.55rem;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+/* Tarjetas en vivo de actuadores u1, u2, u3 y variables climáticas */
+.barn3d-telemetry {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.barn3d-telemetry.is-dry {
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
+}
+
+@media (max-width: 820px) {
+  .barn3d-telemetry,
+  .barn3d-telemetry.is-dry {
+    grid-template-columns: repeat(2, minmax(140px, 1fr));
+  }
+}
+
+.act-card {
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  background-color: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.act-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.84rem;
+}
+
+.act-head strong {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.act-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #e4e4e4;
+  overflow: hidden;
+}
+
+.act-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.08s linear;
+}
+
+.act-u1 .act-head strong { color: #1b4965; }
+.act-u1 .act-bar > div { background-color: #1b4965; }
+
+.act-u2 .act-head strong { color: #c83e2b; }
+.act-u2 .act-bar > div { background-color: #c83e2b; }
+
+.act-u3 .act-head strong { color: #1f6347; }
+.act-u3 .act-bar > div { background-color: #1f6347; }
+
+.act-card small {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.env-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.16rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.env-grid strong {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+/* Fila amigable del índice THI (bienestar térmico animal) */
+.thi-row {
+  margin-top: 0.2rem;
+  padding-top: 0.28rem;
+  border-top: 1px solid #e2e2e2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.thi-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+}
+
+.thi-left strong {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.thi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #9ca3af;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.thi-badge {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background-color: #efefef;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Tarjetas comparativas de coste energético (Estándar sin ARC vs Modelo ARC) */
+.barn3d-energy {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 0.6rem;
+}
+
+@media (max-width: 820px) {
+  .barn3d-energy {
+    grid-template-columns: 1fr;
+  }
+}
+
+.energy-card {
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.energy-std  { border-left: 3.5px solid #767167; }
+.energy-arc  { border-left: 3.5px solid #1b4965; }
+.energy-save { border-left: 3.5px solid #1f6347; background-color: #f4faf7; }
+
+.energy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+}
+
+.energy-head strong {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.energy-std  .energy-head strong { color: #4a4740; }
+.energy-arc  .energy-head strong { color: #1b4965; }
+.energy-save .energy-head strong { color: #1f6347; }
+
+.energy-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* Ventana flotante de Coste Energético */
+.floating-energy {
+  width: min(720px, 92vw);
+  height: auto;
+  min-height: 245px;
+}
+
+.energy-tariff-wrap {
+  gap: 0.4rem;
+}
+
+.tariff-input {
+  width: 66px;
+  padding: 0.18rem 0.36rem;
+  font-size: 0.8rem;
+}
+
+.energy-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+  overflow-y: auto;
+}
+
+.energy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
+}
+
+.energy-table th,
+.energy-table td {
+  padding: 0.38rem 0.55rem;
+  border-bottom: 1px solid #e6e6e6;
+  text-align: right;
+}
+
+.energy-table th:first-child,
+.energy-table td:first-child {
+  text-align: left;
+  color: var(--text-main);
+}
+
+.energy-table th {
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1.5px solid var(--border-strong);
+}
+
+/* Barra de vistas de cámara y modo de cubierta */
+.barn3d-views {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.views-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.btn-view-3d,
+.btn-roof-3d {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-light);
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn-view-3d:hover,
+.btn-roof-3d:hover {
+  background-color: var(--bg-subtle);
+}
+
+.btn-view-3d.active,
+.btn-roof-3d.active {
+  background-color: var(--text-main);
+  border-color: var(--text-main);
+  color: var(--bg-panel);
+}
+
+/* Marco del visor 3D embebido */
+.barn3d-frame-wrap {
+  width: 100%;
+  height: 540px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #0f1722;
+}
+
+.barn3d-frame-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
 }

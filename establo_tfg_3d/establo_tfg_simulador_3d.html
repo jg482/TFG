@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemelo Digital 3D — Establo Lechero Comercial Cerrado (DIN 18910 / ASABE EP460) | TFG</title>
+  <style>
+    :root {
+      --bg-panel: rgba(13, 18, 26, 0.88);
+      --border-panel: rgba(148, 163, 184, 0.22);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-u1: #38bdf8;
+      --accent-u2: #fb923c;
+      --accent-u3: #2dd4bf;
+      --accent-climate: #a78bfa;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0b111a;
+      color: var(--text-main);
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Top Header Banner */
+    .hud-header {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 12px;
+      padding: 10px 16px;
+      z-index: 10;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    .title-block h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #f8fafc;
+    }
+    .title-block p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .specs-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    /* Telemetry Strip (Interior Sensors T, RH, CO2, THI) */
+    .telemetry-bar {
+      position: fixed;
+      top: 80px;
+      left: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(125px, 1fr));
+      gap: 8px;
+      z-index: 10;
+      width: min(560px, calc(100vw - 410px));
+    }
+    .sensor-card {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      padding: 9px 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    }
+    .sensor-card .label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sensor-card .val {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+    .sensor-card .sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    /* Right Control HUD Panel */
+    .hud-panel {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      bottom: 14px;
+      width: 360px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-panel);
+      border-radius: 14px;
+      padding: 14px 15px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-group {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+    .control-name {
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .control-readout {
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .control-desc {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 4px;
+      appearance: none;
+      background: #1e293b;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 6px rgba(0,0,0,0.6);
+    }
+    #slider-u1 { accent-color: var(--accent-u1); }
+    #slider-u2 { accent-color: var(--accent-u2); }
+    #slider-u3 { accent-color: var(--accent-u3); }
+    #slider-text { accent-color: var(--accent-climate); }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .btn-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+    button {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: rgba(248, 250, 252, 0.4);
+    }
+    button.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    /* Bottom Legend */
+    .hud-footer {
+      position: fixed;
+      bottom: 14px;
+      left: 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      z-index: 10;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    /* 3D Floating Sensor Label */
+    .probe-label {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #e2e8f0;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+      transform: translate(-50%, -120%);
+      white-space: nowrap;
+      z-index: 5;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    /* Oculta el HUD interno al instante en modo embebido (evita destello al cargar Three.js) */
+    html.is-embed .hud-header,
+    html.is-embed .telemetry-bar,
+    html.is-embed .hud-panel,
+    html.is-embed .hud-footer,
+    html.is-embed .probe-label {
+      display: none !important;
+    }
+  </style>
+  <script>
+    (function () {
+      var p = new URLSearchParams(window.location.search);
+      if (p.get('embed') === '1' || p.get('hud') === '0') {
+        document.documentElement.classList.add('is-embed');
+      }
+    })();
+  </script>
+  <!-- Import Map for Three.js + OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- 3D Floating Sensor Telemetry Tag -->
+  <div id="probe-floating-tag" class="probe-label">
+    Sonda Central IP65: <span id="probe-tag-text">18.0 °C | 65% RH | 850 ppm</span>
+  </div>
+
+  <!-- Header -->
+  <header class="hud-header">
+    <div class="title-block">
+      <h1>ESTABLO LECHERO COMERCIAL CERRADO — SIMULADOR 3D DE CONTROL CLIMÁTICO (TFG)</h1>
+      <p>Estabulación libre con 80 cubículos · Raza Holstein-Friesian (80 vacas, ~650 kg) · Clima de Molina de Aragón (Guadalajara)</p>
+    </div>
+    <div class="specs-badges">
+      <span class="badge">DIN 18910 · UA = 2000 W/K</span>
+      <span class="badge">V = 3000 m³ (36×20×4.17 m)</span>
+      <span class="badge">A_env ≈ 1200 m²</span>
+      <span class="badge">ASABE EP460 (&gt;7 bar)</span>
+    </div>
+  </header>
+
+  <!-- Live Interior Sensor Readouts -->
+  <section class="telemetry-bar">
+    <div class="sensor-card">
+      <div class="label">
+        <span>Sonda T Interior</span>
+        <span id="dot-t" class="status-dot"></span>
+      </div>
+      <div id="val-t" class="val">18.2 °C</div>
+      <div id="sub-t" class="sub">Termoneutra (5–22 °C)</div>
+    </div>
+    <div class="sensor-card">
+      <div class="label">
+        <span>Humedad Rel. RH</span>
+        <span id="dot-rh" class="status-dot"></span>
+      </div>
+      <div id="val-rh" class="val">64.0 %</div>
+      <div id="sub-rh" class="sub">Óptimo: 50–75 %</div>
+    </div>
+    <div class="sensor-card">
+      <div class="label">
+        <span>Concentración CO₂</span>
+        <span id="dot-co2" class="status-dot"></span>
+      </div>
+      <div id="val-co2" class="val">890 ppm</div>
+      <div id="sub-co2" class="sub">Límite DIN: &lt; 3000 ppm</div>
+    </div>
+    <div class="sensor-card">
+      <div class="label">
+        <span>Índice THI (Vacuno)</span>
+        <span id="dot-thi" class="status-dot"></span>
+      </div>
+      <div id="val-thi" class="val">63.1</div>
+      <div id="sub-thi" class="sub">Sin estrés térmico (&lt; 68)</div>
+    </div>
+  </section>
+
+  <!-- Right Interactive Control Panel -->
+  <aside class="hud-panel">
+    <div>
+      <div class="section-title">
+        <span>1. Actuadores de Control (0–100%)</span>
+        <button id="btn-auto-control" style="padding:2px 7px; font-size:10px;">Modo: Manual</button>
+      </div>
+
+      <!-- u1: Mechanical Ventilation -->
+      <div class="control-group" style="margin-bottom:8px;">
+        <div class="control-header">
+          <span class="control-name" style="color:var(--accent-u1);">u₁ · Ventilación Forzada</span>
+          <span id="readout-u1" class="control-readout" style="color:var(--accent-u1);">35% (5.32 m³/s | 19 134 m³/h)</span>
+        </div>
+        <div class="control-desc">2 extractores axiales Ø1.4m en hastial Oeste + 4 rejillas admisión Este (0.1–15 m³/s)</div>
+        <input id="slider-u1" type="range" min="0" max="100" step="1" value="35" />
+      </div>
+
+      <!-- u2: Auxiliary Heater -->
+      <div class="control-group" style="margin-bottom:8px;">
+        <div class="control-header">
+          <span class="control-name" style="color:var(--accent-u2);">u₂ · Calefactor Auxiliar</span>
+          <span id="readout-u2" class="control-readout" style="color:var(--accent-u2);">0% (0.0 kW)</span>
+        </div>
+        <div class="control-desc">Aerotermos industriales suspendidos (hasta 50 kW) con emisión térmica proporcional</div>
+        <input id="slider-u2" type="range" min="0" max="100" step="1" value="0" />
+      </div>
+
+      <!-- u3: High-Pressure Evaporative Misting -->
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-name" style="color:var(--accent-u3);">u₃ · Nebulización Alta Presión</span>
+          <span id="readout-u3" class="control-readout" style="color:var(--accent-u3);">0% (0.0 L/h · &gt;7 bar)</span>
+        </div>
+        <div class="control-desc">4 líneas Inox ASABE EP460 sobre pasillo y cubículos (44 boquillas micronizadas)</div>
+        <input id="slider-u3" type="range" min="0" max="100" step="1" value="0" />
+      </div>
+    </div>
+
+    <!-- Exterior Climate: Molina de Aragón -->
+    <div>
+      <div class="section-title">
+        <span>2. Clima Exterior (Molina de Aragón)</span>
+      </div>
+      <div class="control-group">
+        <div class="control-header">
+          <span class="control-name" style="color:var(--accent-climate);">Temperatura Exterior T_ext</span>
+          <span id="readout-text" class="control-readout" style="color:var(--accent-climate);">+12.0 °C</span>
+        </div>
+        <div class="control-desc">Rango histórico: frío extremo (-26 °C) a ola de calor (+37 °C)</div>
+        <input id="slider-text" type="range" min="-26" max="37" step="0.5" value="12" />
+
+        <div class="control-header" style="margin-top:8px;">
+          <span class="control-name" style="font-size:11.5px; color:#cbd5e1;">Humedad Exterior RH_ext</span>
+          <span id="readout-rhext" class="control-readout" style="font-size:11.5px; color:#cbd5e1;">55 %</span>
+        </div>
+        <input id="slider-rhext" type="range" min="15" max="95" step="1" value="55" />
+
+        <div style="margin-top:8px; font-size:10.5px; color:var(--text-muted); margin-bottom:4px;">Escenarios climáticos preconfigurados:</div>
+        <div class="btn-row">
+          <button class="preset-btn" data-t="-26" data-rh="78" data-u1="2" data-u2="95" data-u3="0">❄️ Frío Extremo (-26 °C)</button>
+          <button class="preset-btn" data-t="-6" data-rh="72" data-u1="12" data-u2="35" data-u3="0">🌨️ Helada Invierno (-6 °C)</button>
+          <button class="preset-btn" data-t="14" data-rh="55" data-u1="35" data-u2="0" data-u3="0">🌤️ Templado (+14 °C)</button>
+          <button class="preset-btn" data-t="37" data-rh="24" data-u1="100" data-u2="0" data-u3="90">☀️ Ola de Calor (+37 °C)</button>
+        </div>
+      </div>
+    </div>
+
+      <!-- Roof / Cutaway Mode -->
+      <div>
+        <div class="section-title">
+          <span>3. Envolvente / Modo de Inspección</span>
+        </div>
+        <div class="btn-row">
+          <button class="roof-btn" data-mode="cutaway">Corte Arquitectónico</button>
+          <button class="roof-btn" data-mode="semitransp">Techo Semi-Transp.</button>
+          <button class="roof-btn" data-mode="closed">Nave 100% Cerrada</button>
+          <button class="roof-btn active" data-mode="open">Planta Sin Cubierta</button>
+        </div>
+      </div>
+
+      <!-- Camera Presets -->
+      <div>
+        <div class="section-title">
+          <span>4. Vistas de Cámara Orbital</span>
+        </div>
+        <div class="btn-row-3">
+          <button class="cam-btn active" data-cam="zenith">Vista Cenital</button>
+          <button class="cam-btn" data-cam="overview">Vista 3/4</button>
+          <button class="cam-btn" data-cam="interior">Pasillo Central</button>
+          <button class="cam-btn" data-cam="fans">Extractores u₁</button>
+          <button class="cam-btn" data-cam="heaters">Aerotermo u₂</button>
+          <button class="cam-btn" data-cam="misting">Líneas Inox u₃</button>
+          <button class="cam-btn" data-cam="sensors">Sonda Clima</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Legend & Controls Hint -->
+    <footer class="hud-footer">
+      <span><strong>Controles Ratón:</strong> Clic Izq. = Rotar · Clic Der. = Desplazar · Rueda = Zoom</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--accent-u1)"></span>Flujo aire u₁</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--accent-u2)"></span>Calor aerotermo u₂</span>
+      <span class="legend-item"><span class="swatch" style="background:var(--accent-u3)"></span>Spray ASABE u₃</span>
+    </footer>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+      // ============================================================================
+      // 0. BLOQUE CONFIG EDITABLE (COLORES, CÁMARA INICIAL, MODO EMBEBIDO Y ESCALA)
+      // ============================================================================
+      const urlParams = new URLSearchParams(window.location.search);
+      const CONFIG = {
+        // Mostrar u ocultar los paneles HUD flotantes (también acepta ?embed=1 o ?hud=0 en URL)
+        showHUD: !(urlParams.get('embed') === '1' || urlParams.get('hud') === '0'),
+
+        // Cámara, cubierta y visibilidad de nebulización inicial
+        initialCamera: urlParams.get('cam') || 'zenith',     // 'zenith' | 'overview' | 'interior' | 'fans' | 'heaters' | 'misting' | 'sensors'
+        initialRoofMode: urlParams.get('roof') || 'open',    // 'open' (sin techo) | 'semitransp' | 'cutaway' | 'closed'
+        initialMisting: urlParams.get('misting') !== '0',    // false en Modelo Skogestad (seco), true en CIGR
+
+        // Colores editables de la escena y materiales principales
+        colors: {
+          background: 0x0f1722,
+          fog: 0x0f1722,
+          exteriorGround: 0x343b35,
+          plinthConcrete: 0x828783,
+          sandwichWallBase: '#d8dcd6',
+          sandwichWallRib: '#b9bfb7',
+          sandwichRoofBase: '#8f3b30',
+          sandwichRoofRib: '#722b22',
+          galvanizedSteel: 0xc8d0d8,
+          structuralSteel: 0x333c45,
+          stainlessSteel: 0xe6edf5,
+          fanBlade: 0x0284c7,
+          heaterBody: 0xb91c1c,
+          airParticles: 0x38bdf8,
+          mistParticles: 0xe0f2fe
+        },
+
+        // Parámetros cinemáticos del actuador u1 (extractores axiales)
+        u1MaxOmegaRadS: 28.0,   // Velocidad angular máxima de las aspas a u1 = 100% (rad/s). A u1 = 0% es exactamente 0 rad/s.
+        u1MaxAirSpeed: 12.5     // Velocidad visual máxima de partículas de flujo laminar interior a u1 = 100%
+      };
+
+      // Aplicar visibilidad inicial del HUD según CONFIG.showHUD
+      function applyHUDVisibility(visible) {
+        CONFIG.showHUD = Boolean(visible);
+        const displayVal = CONFIG.showHUD ? '' : 'none';
+        document.querySelectorAll('.hud-header, .telemetry-bar, .hud-panel, .hud-footer').forEach(el => {
+          el.style.display = displayVal;
+        });
+      }
+      applyHUDVisibility(CONFIG.showHUD);
+
+      // ============================================================================
+      // 1. PARÁMETROS FÍSICOS, CONSTRUCTIVOS Y DE CONTROL DEL ESTABLO (TFG)
+      // ============================================================================
+      const BARN = {
+        L: 36.0,          // Longitud interior (m) [X: -18 a +18]
+        W: 20.0,          // Anchura interior (m) [Z: -10 a +10 en coordenadas Three.js]
+        H_eave: 3.40,     // Altura de alero (m)
+        H_ridge: 4.9333,  // Altura de cumbrera (m) -> Área sección = 83.333 m² -> Volumen = 3000.0 m³
+        H_plinth: 1.35,   // Altura del zócalo perimetral de hormigón armado (m)
+        T_wall: 0.18,     // Espesor cerramiento aislante (panel sándwich + estructura, m)
+        V_vol: 3000.0,    // Volumen interior de aire (m³)
+        A_env: 1200.0,    // Superficie envolvente aproximada (m²)
+        UA: 2000.0,       // Transmitancia térmica global (W/K) según DIN 18910
+        N_cows: 80,       // 80 vacas lecheras raza Holstein-Friesian (~650 kg)
+      };
+
+      // Estado en tiempo real de los actuadores y variables climáticas
+      const state = {
+        u1: 35,           // Ventilación forzada (0-100%) -> 0.1 a 15.0 m³/s
+        u2: 0,            // Calefactor auxiliar (0-100%) -> 0 a 50 kW
+        u3: 0,            // Nebulización alta presión (0-100%) -> 0 a 100% capacidad evaporativa
+        T_ext: 12.0,      // Temperatura exterior en Molina de Aragón (-26 a +37 °C)
+        RH_ext: 55.0,     // Humedad relativa exterior (%)
+        T_int: 18.2,      // Temperatura interior medida por sonda (°C)
+        RH_int: 64.0,     // Humedad relativa interior (%)
+        CO2_int: 890,     // Concentración interior de CO2 (ppm)
+        THI: 63.1,        // Temperature-Humidity Index (vacuno lechero)
+        autoControl: false,
+        showMisting: CONFIG.initialMisting,
+        roofMode: CONFIG.initialRoofMode
+      };
+
+      // ============================================================================
+      // 2. INICIALIZACIÓN DE ESCENA THREE.JS, RENDERIZADOR PBR, HDRI Y CÁMARA
+      // ============================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(CONFIG.colors.background);
+      scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.0042);
+
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.2, 260);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      // Entorno IBL/HDRI sintético para reflejos metálicos realistas en acero galvanizado e Inox
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.65;
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.492;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 95.0;
+
+    // ============================================================================
+    // 3. GENERACIÓN PROCEDURAL DE TEXTURAS PBR REALISTAS (ALTA DEFINICIÓN)
+    // ============================================================================
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+    function createGroovedConcreteTextures() {
+      const cDiff = document.createElement('canvas');
+      cDiff.width = 1024; cDiff.height = 1024;
+      const ctx = cDiff.getContext('2d');
+
+      const cBump = document.createElement('canvas');
+      cBump.width = 1024; cBump.height = 1024;
+      const bctx = cBump.getContext('2d');
+
+      ctx.fillStyle = '#6c706c';
+      ctx.fillRect(0, 0, 1024, 1024);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, 1024, 1024);
+
+      // Suciedad orgánica sutil y desgaste en zonas de paso de los pasillos
+      for (let p = 0; p < 55; p++) {
+        const x = Math.random() * 1024, y = Math.random() * 1024;
+        const r = 45 + Math.random() * 130;
+        const grad = ctx.createRadialGradient(x, y, 5, x, y, r);
+        const dark = Math.random() > 0.45;
+        grad.addColorStop(0, dark ? 'rgba(54, 52, 43, 0.22)' : 'rgba(130, 134, 128, 0.14)');
+        grad.addColorStop(1, 'rgba(108, 112, 108, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1024, 1024);
+      }
+
+      // Árido y poro fino del hormigón
+      for (let i = 0; i < 24000; i++) {
+        const v = 86 + Math.floor(Math.random() * 44);
+        const x = Math.random() * 1024, y = Math.random() * 1024;
+        ctx.fillStyle = `rgb(${v},${v+1},${v-1})`;
+        ctx.fillRect(x, y, 2, 2);
+        bctx.fillStyle = v > 108 ? '#9c9c9c' : '#646464';
+        bctx.fillRect(x, y, 2, 2);
+      }
+
+      // Ranurado antideslizante longitudinal + juntas de dilatación
+      for (let y = 0; y < 1024; y += 16) {
+        ctx.fillStyle = '#484c49';
+        ctx.fillRect(0, y, 1024, 4);
+        ctx.fillStyle = '#7c817d';
+        ctx.fillRect(0, y + 4, 1024, 1.5);
+
+        bctx.fillStyle = '#262626';
+        bctx.fillRect(0, y, 1024, 4);
+        bctx.fillStyle = '#b0b0b0';
+        bctx.fillRect(0, y + 4, 1024, 2);
+      }
+      for (let x = 0; x < 1024; x += 256) {
+        ctx.fillStyle = '#3b3e3c';
+        ctx.fillRect(x, 0, 3, 1024);
+        bctx.fillStyle = '#181818';
+        bctx.fillRect(x, 0, 3, 1024);
+      }
+
+      const map = new THREE.CanvasTexture(cDiff);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(12, 7);
+      map.anisotropy = maxAniso;
+
+      const bumpMap = new THREE.CanvasTexture(cBump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(12, 7);
+      bumpMap.anisotropy = maxAniso;
+
+      return { map, bumpMap };
+    }
+
+    function createSandwichPanelTextures(baseHex, ribHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = 512; bump.height = 512;
+      const bctx = bump.getContext('2d');
+
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, 512, 512);
+
+      // Grecado trapezoidal arquitectónico realista con bisel de luz/sombra
+      for (let x = 0; x < 512; x += 42) {
+        const g = ctx.createLinearGradient(x, 0, x + 12, 0);
+        g.addColorStop(0, '#ffffff22');
+        g.addColorStop(0.4, ribHex);
+        g.addColorStop(1, '#00000028');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, 12, 512);
+
+        bctx.fillStyle = '#e0e0e0';
+        bctx.fillRect(x, 0, 6, 512);
+        bctx.fillStyle = '#383838';
+        bctx.fillRect(x + 6, 0, 6, 512);
+      }
+
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(16, 6);
+      map.anisotropy = maxAniso;
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(16, 6);
+      bumpMap.anisotropy = maxAniso;
+      return { map, bumpMap };
+    }
+
+    function createStrawBeddingTextures() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = 512; bump.height = 512;
+      const bctx = bump.getContext('2d');
+
+      ctx.fillStyle = '#bea054';
+      ctx.fillRect(0, 0, 512, 512);
+      bctx.fillStyle = '#707070';
+      bctx.fillRect(0, 0, 512, 512);
+
+      // Base de arena rubia / serrín fino
+      for (let i = 0; i < 6500; i++) {
+        const x = Math.random() * 512, y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? '#ab8c42' : '#cfb367';
+        ctx.fillRect(x, y, 2, 2);
+      }
+      // Hebras entrelazadas de paja de cereal
+      const tones = ['#dfc373', '#c8a956', '#a88938', '#ebd286', '#94762c'];
+      for (let i = 0; i < 4200; i++) {
+        ctx.strokeStyle = tones[i % tones.length];
+        ctx.lineWidth = 1.2 + Math.random() * 1.6;
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const a = Math.random() * Math.PI;
+        const len = 8 + Math.random() * 18;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        ctx.stroke();
+
+        bctx.strokeStyle = i % 2 === 0 ? '#c8c8c8' : '#424242';
+        bctx.lineWidth = 1.5;
+        bctx.beginPath();
+        bctx.moveTo(x, y);
+        bctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        bctx.stroke();
+      }
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.anisotropy = maxAniso;
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.anisotropy = maxAniso;
+      return { map, bumpMap };
+    }
+
+    function createTMRFeedTextures() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#6d6b34';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Mezcla unifeed TMR: ensilado de maíz, heno picado, copos de maíz y concentrado
+      const feedColors = ['#7c7e3b', '#5d5f29', '#99823c', '#b59945', '#4e5222', '#c9ab50'];
+      for (let i = 0; i < 6500; i++) {
+        ctx.strokeStyle = feedColors[i % feedColors.length];
+        ctx.lineWidth = 1.6 + Math.random() * 2.0;
+        const x = Math.random() * 512, y = Math.random() * 512;
+        const a = Math.random() * Math.PI;
+        const len = 4 + Math.random() * 11;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+        ctx.stroke();
+      }
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(14, 2);
+      map.anisotropy = maxAniso;
+      return map;
+    }
+
+    // Generador de pelaje Holstein-Friesian de alta resolución (1024x1024) con bordes orgánicos nítidos
+    const holsteinCoatCache = [];
+    function createHolsteinCoatMaterial(seed) {
+      const idx = seed % 24;
+      if (holsteinCoatCache[idx]) return holsteinCoatCache[idx];
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 1024;
+      const ctx = canvas.getContext('2d');
+
+      // Base blanco marfil limpio con sombreado suave ventral y pelaje fino
+      ctx.fillStyle = '#f5f3ee';
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      let s = (idx + 1) * 197.3;
+      const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+
+      // Manchas negras características de raza Holstein-Friesian (contornos lobulados nítidos)
+      ctx.fillStyle = '#121316';
+      const numPatches = 7 + Math.floor(rnd() * 4);
+      for (let p = 0; p < numPatches; p++) {
+        const cx = rnd() * 1024;
+        const cy = 110 + rnd() * 760; // Más concentradas en lomo y costados, dejando vientre más blanco
+        const rx = 95 + rnd() * 145;
+        const ry = 80 + rnd() * 125;
+
+        ctx.beginPath();
+        const lobes = 16;
+        for (let i = 0; i <= lobes; i++) {
+          const ang = (i / lobes) * Math.PI * 2;
+          const wave = 0.78 + 0.34 * Math.sin(ang * 3 + rnd() * 4) + 0.15 * Math.cos(ang * 5 + rnd() * 6);
+          const px = cx + Math.cos(ang) * rx * wave;
+          const py = cy + Math.sin(ang) * ry * wave;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = maxAniso;
+
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.68,
+        metalness: 0.02
+      });
+      holsteinCoatCache[idx] = mat;
+      return mat;
+    }
+
+    const concreteTex = createGroovedConcreteTextures();
+    const wallPanelTex = createSandwichPanelTextures(CONFIG.colors.sandwichWallBase, CONFIG.colors.sandwichWallRib);
+    const roofPanelTex = createSandwichPanelTextures(CONFIG.colors.sandwichRoofBase, CONFIG.colors.sandwichRoofRib);
+    const strawTex = createStrawBeddingTextures();
+
+    // Materiales PBR del establo
+    const mats = {
+      groovedConcrete: new THREE.MeshStandardMaterial({
+        map: concreteTex.map,
+        bumpMap: concreteTex.bumpMap,
+        bumpScale: 0.018,
+        roughness: 0.84,
+        metalness: 0.05
+      }),
+      plinthConcrete: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.plinthConcrete,
+        bumpMap: concreteTex.bumpMap,
+        bumpScale: 0.008,
+        roughness: 0.80,
+        metalness: 0.05
+      }),
+      sandwichWall: new THREE.MeshStandardMaterial({
+        map: wallPanelTex.map,
+        bumpMap: wallPanelTex.bumpMap,
+        bumpScale: 0.015,
+        roughness: 0.38,
+        metalness: 0.32
+      }),
+      sandwichRoof: new THREE.MeshStandardMaterial({
+        map: roofPanelTex.map,
+        bumpMap: roofPanelTex.bumpMap,
+        bumpScale: 0.018,
+        roughness: 0.36,
+        metalness: 0.35
+      }),
+      sandwichRoofTransp: new THREE.MeshStandardMaterial({
+        color: 0xa24438,
+        roughness: 0.30,
+        metalness: 0.20,
+        transparent: true,
+        opacity: 0.25,
+        depthWrite: false
+      }),
+      purCore: new THREE.MeshStandardMaterial({
+        color: 0xe8cf6a,
+        roughness: 0.75
+      }),
+      galvanizedSteel: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.galvanizedSteel,
+        roughness: 0.24,
+        metalness: 0.90
+      }),
+      structuralSteel: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.structuralSteel,
+        roughness: 0.42,
+        metalness: 0.82
+      }),
+      stainlessSteel: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.stainlessSteel,
+        roughness: 0.14,
+        metalness: 0.96
+      }),
+      strawBed: new THREE.MeshStandardMaterial({
+        map: strawTex.map,
+        bumpMap: strawTex.bumpMap,
+        bumpScale: 0.025,
+        roughness: 0.92
+      }),
+      tmrFeed: new THREE.MeshStandardMaterial({
+        map: createTMRFeedTextures(),
+        bumpMap: strawTex.bumpMap,
+        bumpScale: 0.03,
+        roughness: 0.94
+      }),
+      water: new THREE.MeshStandardMaterial({
+        color: 0x1e6b8c,
+        roughness: 0.08,
+        metalness: 0.15
+      }),
+      fanHousing: new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        roughness: 0.32,
+        metalness: 0.86
+      }),
+      fanBlade: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.fanBlade,
+        roughness: 0.25,
+        metalness: 0.70
+      }),
+      heaterBody: new THREE.MeshStandardMaterial({
+        color: CONFIG.colors.heaterBody,
+        roughness: 0.35,
+        metalness: 0.68
+      }),
+      heaterGlow: new THREE.MeshStandardMaterial({
+        color: 0x33150a,
+        emissive: new THREE.Color(0xff4500),
+        emissiveIntensity: 0.0,
+        roughness: 0.30
+      }),
+      sensorBox: new THREE.MeshStandardMaterial({
+        color: 0xf1f5f9,
+        roughness: 0.30
+      }),
+      sensorLed: new THREE.MeshStandardMaterial({
+        color: 0x22c55e,
+        emissive: new THREE.Color(0x22c55e),
+        emissiveIntensity: 2.5
+      }),
+      cowBlack: new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.68 }),
+      cowWhite: new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.68 }),
+      cowPink: new THREE.MeshStandardMaterial({ color: 0xe09691, roughness: 0.58 }),
+      cowHoof: new THREE.MeshStandardMaterial({ color: 0x262220, roughness: 0.52 }),
+      cowHorn: new THREE.MeshStandardMaterial({ color: 0xd6cdb8, roughness: 0.48 }),
+      cowEye: new THREE.MeshStandardMaterial({ color: 0x090a0c, roughness: 0.18 }),
+      earTag: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 })
+    };
+
+    // Helper para crear cajas con sombra
+    function makeBox(w, h, d, mat, x, y, z, parent = scene, cast = true, receive = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = receive;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // ============================================================================
+    // 4. CONSTRUCCIÓN DE LA ARQUITECTURA DE LA NAVE CERRADA (DIN 18910)
+    // ============================================================================
+    const barnGroup = new THREE.Group();
+    scene.add(barnGroup);
+
+    // Explanada exterior y solera de hormigón ranurado interior
+    const extGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(95, 75),
+      new THREE.MeshStandardMaterial({ color: 0x3b403c, roughness: 0.96 })
+    );
+    extGround.rotation.x = -Math.PI / 2;
+    extGround.position.y = -0.06;
+    extGround.receiveShadow = true;
+    barnGroup.add(extGround);
+
+    makeBox(BARN.L + 0.4, 0.12, BARN.W + 0.4, mats.groovedConcrete, 0, -0.06, 0, barnGroup, false, true);
+
+    // Pasillo central de alimentación (mesa de comedero + bordillos + cordón orgánico de ración TMR)
+    makeBox(BARN.L - 0.4, 0.10, 3.10, mats.plinthConcrete, 0, 0.05, 0, barnGroup, false, true);
+    makeBox(BARN.L - 2.0, 0.42, 0.18, mats.plinthConcrete, 0, 0.21, -1.62, barnGroup);
+    makeBox(BARN.L - 2.0, 0.42, 0.18, mats.plinthConcrete, 0, 0.21,  1.62, barnGroup);
+
+    function createTMRMound(zPos) {
+      const geo = new THREE.CylinderGeometry(0.28, 0.34, BARN.L - 3.6, 48, 12);
+      geo.rotateZ(Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        let y = pos.getY(i);
+        const z = pos.getZ(i);
+        if (y < 0) y *= 0.2;
+        else y *= 0.62 + 0.18 * Math.sin(x * 1.9 + z * 4.0) + 0.10 * Math.cos(x * 4.3);
+        pos.setY(i, y);
+        pos.setZ(i, z * (1.0 + 0.12 * Math.sin(x * 1.3)));
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mats.tmrFeed);
+      mesh.position.set(0, 0.12, zPos);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      barnGroup.add(mesh);
+    }
+    createTMRMound(-1.18);
+    createTMRMound( 1.18);
+
+    // Cerramiento Norte (100% opaco: Zócalo hormigón + Panel Sándwich aislante)
+    const zNorte = -BARN.W / 2 - BARN.T_wall / 2;
+    makeBox(BARN.L + 2 * BARN.T_wall, BARN.H_plinth, BARN.T_wall, mats.plinthConcrete, 0, BARN.H_plinth / 2, zNorte, barnGroup);
+    makeBox(BARN.L + 2 * BARN.T_wall, BARN.H_eave - BARN.H_plinth, BARN.T_wall, mats.sandwichWall, 0, BARN.H_plinth + (BARN.H_eave - BARN.H_plinth) / 2, zNorte, barnGroup);
+
+    // Cerramiento Sur (Zócalo hormigón completo + Panel Sándwich en extremos + Ventana de corte conmutable)
+    const zSur = BARN.W / 2 + BARN.T_wall / 2;
+    makeBox(BARN.L + 2 * BARN.T_wall, BARN.H_plinth, BARN.T_wall, mats.plinthConcrete, 0, BARN.H_plinth / 2, zSur, barnGroup);
+    makeBox(6.0, BARN.H_eave - BARN.H_plinth, BARN.T_wall, mats.sandwichWall, -15.0, BARN.H_plinth + (BARN.H_eave - BARN.H_plinth) / 2, zSur, barnGroup);
+    makeBox(6.0, BARN.H_eave - BARN.H_plinth, BARN.T_wall, mats.sandwichWall,  15.0, BARN.H_plinth + (BARN.H_eave - BARN.H_plinth) / 2, zSur, barnGroup);
+    const southCutawayWall = makeBox(24.0, BARN.H_eave - BARN.H_plinth, BARN.T_wall, mats.sandwichWall, 0, BARN.H_plinth + (BARN.H_eave - BARN.H_plinth) / 2, zSur, barnGroup);
+
+    // Hastial Oeste (X = -18 m, con puerta seccional aislada y huecos para los 2 extractores axiales u1)
+    const xOeste = -BARN.L / 2 - BARN.T_wall / 2;
+    for (const sgn of [-1, 1]) {
+      makeBox(BARN.T_wall, BARN.H_plinth, 8.2, mats.plinthConcrete, xOeste, BARN.H_plinth / 2, sgn * 5.9, barnGroup);
+      // Marco alrededor del extractor axial u1 (centro Z = sgn * 5.5, Y = 2.38)
+      makeBox(BARN.T_wall, 2.05, 3.66, mats.sandwichWall, xOeste, 2.375, sgn * 8.17, barnGroup);
+      makeBox(BARN.T_wall, 2.05, 2.86, mats.sandwichWall, xOeste, 2.375, sgn * 3.23, barnGroup);
+      makeBox(BARN.T_wall, 0.19, 1.68, mats.sandwichWall, xOeste, 1.445, sgn * 5.50, barnGroup);
+      makeBox(BARN.T_wall, 0.18, 1.68, mats.sandwichWall, xOeste, 3.310, sgn * 5.50, barnGroup);
+    }
+    makeBox(0.12, 3.1, 3.6, mats.structuralSteel, xOeste, 1.55, 0, barnGroup);
+    makeBox(BARN.T_wall, 0.30, 3.6, mats.sandwichWall, xOeste, 3.25, 0, barnGroup);
+
+    // Hastial Este (X = +18 m, con puerta seccional y 4 rejillas de admisión u1)
+    const xEste = BARN.L / 2 + BARN.T_wall / 2;
+    for (const sgn of [-1, 1]) {
+      makeBox(BARN.T_wall, BARN.H_plinth, 8.2, mats.plinthConcrete, xEste, BARN.H_plinth / 2, sgn * 5.9, barnGroup);
+      makeBox(BARN.T_wall, BARN.H_eave - BARN.H_plinth, 8.2, mats.sandwichWall, xEste, BARN.H_plinth + (BARN.H_eave - BARN.H_plinth) / 2, sgn * 5.9, barnGroup);
+    }
+    makeBox(0.12, 3.1, 3.6, mats.structuralSteel, xEste, 1.55, 0, barnGroup);
+    makeBox(BARN.T_wall, 0.30, 3.6, mats.sandwichWall, xEste, 3.25, 0, barnGroup);
+
+    // Tímpanos triangulares de ambos hastiales (Oeste y Este)
+    function createGableTriangle(xPos) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-BARN.W / 2 - BARN.T_wall, BARN.H_eave);
+      shape.lineTo( BARN.W / 2 + BARN.T_wall, BARN.H_eave);
+      shape.lineTo(0, BARN.H_ridge);
+      shape.closePath();
+      const geom = new THREE.ExtrudeGeometry(shape, { depth: BARN.T_wall, bevelEnabled: false });
+      geom.rotateY(Math.PI / 2);
+      const mesh = new THREE.Mesh(geom, mats.sandwichWall);
+      mesh.position.x = xPos - BARN.T_wall / 2;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      barnGroup.add(mesh);
+    }
+    createGableTriangle(xOeste);
+    createGableTriangle(xEste);
+
+    // Pórticos estructurales de acero IPE (7 pórticos cada 6 m)
+    const roofAngle = Math.atan2(BARN.H_ridge - BARN.H_eave, BARN.W / 2);
+    const rafterLen = Math.hypot(BARN.W / 2, BARN.H_ridge - BARN.H_eave);
+    for (const xP of [-17.8, -12.0, -6.0, 0.0, 6.0, 12.0, 17.8]) {
+      makeBox(0.22, BARN.H_eave, 0.24, mats.structuralSteel, xP, BARN.H_eave / 2, -BARN.W / 2 + 0.12, barnGroup);
+      makeBox(0.22, BARN.H_eave, 0.24, mats.structuralSteel, xP, BARN.H_eave / 2,  BARN.W / 2 - 0.12, barnGroup);
+
+      const rN = makeBox(0.20, 0.22, rafterLen, mats.structuralSteel, xP, (BARN.H_eave + BARN.H_ridge) / 2 - 0.08, -BARN.W / 4, barnGroup);
+      rN.rotation.x = -roofAngle;
+      const rS = makeBox(0.20, 0.22, rafterLen, mats.structuralSteel, xP, (BARN.H_eave + BARN.H_ridge) / 2 - 0.08,  BARN.W / 4, barnGroup);
+      rS.rotation.x = roofAngle;
+    }
+
+    // Cubierta a dos aguas de Panel Sándwich aislante (100 mm núcleo PUR)
+    const slopeLen = Math.hypot(BARN.W / 2 + 0.4, BARN.H_ridge - BARN.H_eave);
+    const midZ = (BARN.W / 2 + 0.4) / 2;
+    const midY = (BARN.H_eave + BARN.H_ridge) / 2 + 0.08;
+
+    const northRoof = makeBox(BARN.L + 0.8, 0.14, slopeLen, mats.sandwichRoof, 0, midY, -midZ, barnGroup);
+    northRoof.rotation.x = -roofAngle;
+
+    const southRoofWest = makeBox(6.2, 0.14, slopeLen, mats.sandwichRoof, -15.1, midY, midZ, barnGroup);
+    southRoofWest.rotation.x = roofAngle;
+    const southRoofEast = makeBox(6.2, 0.14, slopeLen, mats.sandwichRoof,  15.1, midY, midZ, barnGroup);
+    southRoofEast.rotation.x = roofAngle;
+
+    // Canto visto del núcleo aislante de poliuretano (PUR) en el corte arquitectónico
+    const purWest = makeBox(0.08, 0.12, slopeLen, mats.purCore, -11.96, midY, midZ, barnGroup);
+    purWest.rotation.x = roofAngle;
+    const purEast = makeBox(0.08, 0.12, slopeLen, mats.purCore,  11.96, midY, midZ, barnGroup);
+    purEast.rotation.x = roofAngle;
+
+    const southRoofCenter = makeBox(23.8, 0.14, slopeLen, mats.sandwichRoof, 0, midY, midZ, barnGroup);
+    southRoofCenter.rotation.x = roofAngle;
+
+    const ridgeCap = makeBox(BARN.L + 0.8, 0.16, 0.65, mats.sandwichRoof, 0, BARN.H_ridge + 0.14, 0, barnGroup);
+
+    // ============================================================================
+    // 5. EQUIPAMIENTO INTERIOR: 80 CUBÍCULOS, CORNADIZAS GALVANIZADAS Y 6 BEBEDEROS
+    // ============================================================================
+    const equipGroup = new THREE.Group();
+    scene.add(equipGroup);
+
+    const rowZs = [-8.85, -5.15, 5.15, 8.85];
+    const xBlocks = [
+      Array.from({ length: 10 }, (_, i) => -13.625 + i * 1.25),
+      Array.from({ length: 10 }, (_, i) =>  2.375 + i * 1.25)
+    ];
+
+    // Geometría compartida para las 80 camas de cubículos y arcos separadores curvos
+    const bedBaseGeo = new THREE.BoxGeometry(1.16, 0.16, 1.95);
+    const bedStrawGeo = new THREE.BoxGeometry(1.08, 0.07, 1.84);
+    const divPostGeo = new THREE.CylinderGeometry(0.026, 0.026, 1.14, 10);
+    const loopCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.36, -0.78),
+      new THREE.Vector3(0, 0.38,  0.55),
+      new THREE.Vector3(0, 0.68,  0.80),
+      new THREE.Vector3(0, 1.02,  0.58),
+      new THREE.Vector3(0, 1.06, -0.78)
+    ]);
+    const divLoopGeo = new THREE.TubeGeometry(loopCurve, 20, 0.022, 8, false);
+
+    for (const rz of rowZs) {
+      for (const xList of xBlocks) {
+        for (const cx of xList) {
+          const bBase = new THREE.Mesh(bedBaseGeo, mats.plinthConcrete);
+          bBase.position.set(cx, 0.08, rz);
+          bBase.receiveShadow = true;
+          equipGroup.add(bBase);
+
+          const bStraw = new THREE.Mesh(bedStrawGeo, mats.strawBed);
+          bStraw.position.set(cx, 0.19, rz);
+          bStraw.receiveShadow = true;
+          equipGroup.add(bStraw);
+
+          // Separador metálico galvanizado en cuello de cisne curvo
+          const dx = cx - 0.625;
+          const post = new THREE.Mesh(divPostGeo, mats.galvanizedSteel);
+          post.position.set(dx, 0.57, rz - 0.80);
+          equipGroup.add(post);
+
+          const loop = new THREE.Mesh(divLoopGeo, mats.galvanizedSteel);
+          loop.position.set(dx, 0.0, rz);
+          equipGroup.add(loop);
+        }
+        // Barra educadora longitudinal (Neck rail)
+        const midX = (xList[0] + xList[xList.length - 1]) / 2;
+        makeBox(12.6, 0.045, 0.045, mats.galvanizedSteel, midX, 1.10, rz, equipGroup, false, false);
+      }
+    }
+
+    // Cornadizas metálicas de acero galvanizado (80 plazas de alimentación en pasillo central)
+    for (const zSide of [-1.62, 1.62]) {
+      for (const xCenter of [-8.2, 8.2]) {
+        makeBox(14.5, 0.055, 0.055, mats.galvanizedSteel, xCenter, 0.48, zSide, equipGroup, false, false);
+        makeBox(14.5, 0.055, 0.055, mats.galvanizedSteel, xCenter, 1.32, zSide, equipGroup, false, false);
+        for (let i = 0; i <= 20; i++) {
+          const px = xCenter - 7.2 + i * 0.72;
+          makeBox(0.04, 0.86, 0.04, mats.galvanizedSteel, px, 0.90, zSide, equipGroup, false, false);
+          if (i < 20) {
+            const yoke = makeBox(0.032, 0.84, 0.032, mats.galvanizedSteel, px + 0.28, 0.90, zSide, equipGroup, false, false);
+            yoke.rotation.z = -0.22;
+          }
+        }
+      }
+    }
+
+    // 6 Bebederos basculantes de acero inoxidable en pasillos transversales
+    const drinkerCoords = [
+      [-15.8, -5.15], [0.0, -5.15], [15.8, -5.15],
+      [-15.8,  5.15], [0.0,  5.15], [15.8,  5.15]
+    ];
+    for (const [dx, dz] of drinkerCoords) {
+      makeBox(2.10, 0.36, 0.55, mats.stainlessSteel, dx, 0.58, dz, equipGroup);
+      makeBox(1.96, 0.04, 0.44, mats.water, dx, 0.75, dz, equipGroup, false, false);
+      makeBox(0.08, 0.70, 0.50, mats.galvanizedSteel, dx - 0.95, 0.35, dz, equipGroup);
+      makeBox(0.08, 0.70, 0.50, mats.galvanizedSteel, dx + 0.95, 0.35, dz, equipGroup);
+    }
+
+    // ============================================================================
+    // 6. REBAÑO DE 80 VACAS LECHERAS HOLSTEIN-FRIESIAN (GEOMETRÍA ORGÁNICA 3D)
+    // ============================================================================
+    const herdGroup = new THREE.Group();
+    scene.add(herdGroup);
+    const animatedCows = [];
+
+    // Construcción de geometrías orgánicas compartidas (0 cajas cuadradas)
+    const cowGeo = (() => {
+      // 1. Tronco anatómico esculpido mediante LatheGeometry + perfil dorsal/ventral realista
+      const profile = [
+        new THREE.Vector2(0.001, -0.82),
+        new THREE.Vector2(0.22,  -0.78),
+        new THREE.Vector2(0.35,  -0.60),
+        new THREE.Vector2(0.41,  -0.25),
+        new THREE.Vector2(0.44,   0.02),
+        new THREE.Vector2(0.39,   0.38),
+        new THREE.Vector2(0.32,   0.64),
+        new THREE.Vector2(0.18,   0.78),
+        new THREE.Vector2(0.001,  0.83)
+      ];
+      const torso = new THREE.LatheGeometry(profile, 28);
+      torso.rotateX(Math.PI / 2);
+      const tPos = torso.attributes.position;
+      for (let i = 0; i < tPos.count; i++) {
+        let x = tPos.getX(i);
+        let y = tPos.getY(i);
+        const z = tPos.getZ(i);
+        x *= 0.84; // Anchura costal realista
+        y *= 0.94;
+        // Perfil de la cruz (withers), dorso y curva abdominal
+        const withers = Math.exp(-Math.pow((z - 0.44) / 0.25, 2)) * 0.085;
+        const hip = Math.exp(-Math.pow((z + 0.55) / 0.24, 2)) * 0.055;
+        const belly = Math.exp(-Math.pow((z + 0.06) / 0.42, 2)) * 0.085;
+        if (y > 0) y += withers + hip;
+        else y -= belly;
+        tPos.setXYZ(i, x, y, z);
+      }
+      torso.computeVertexNormals();
+
+      // 2. Cuello arqueado esculpido con papada suave
+      const neck = new THREE.CylinderGeometry(0.15, 0.25, 0.54, 18, 8);
+      neck.rotateX(Math.PI / 2);
+      const nPos = neck.attributes.position;
+      for (let i = 0; i < nPos.count; i++) {
+        let x = nPos.getX(i) * 0.76;
+        let y = nPos.getY(i) * 1.12;
+        const z = nPos.getZ(i);
+        y += (z + 0.27) * 0.16;
+        nPos.setXYZ(i, x, y, z + 0.22);
+      }
+      neck.computeVertexNormals();
+
+      // 3. Cabeza esculpida (cráneo, frente, mejillas y puente nasal suave)
+      const skull = new THREE.SphereGeometry(0.175, 20, 16);
+      const sPos = skull.attributes.position;
+      for (let i = 0; i < sPos.count; i++) {
+        let x = sPos.getX(i) * 0.82;
+        let y = sPos.getY(i) * 0.88;
+        let z = sPos.getZ(i) * 1.48;
+        if (z > 0) {
+          const k = Math.min(1, z / 0.25);
+          x *= (1.0 - 0.24 * k);
+          y *= (1.0 - 0.22 * k);
+          y -= 0.035 * k;
+        }
+        sPos.setXYZ(i, x, y, z);
+      }
+      skull.computeVertexNormals();
+
+      // Lucero blanco frontal y hocico redondeado
+      const blaze = new THREE.SphereGeometry(0.08, 12, 10);
+      blaze.scale(0.85, 0.35, 1.35);
+
+      const snout = new THREE.SphereGeometry(0.105, 18, 14);
+      snout.scale(1.08, 0.78, 0.90);
+
+      const nostril = new THREE.SphereGeometry(0.022, 8, 8);
+      nostril.scale(0.8, 1.1, 0.6);
+
+      const eye = new THREE.SphereGeometry(0.026, 10, 10);
+
+      // Orejas cóncavas, cuernos cortos curvados y crotal
+      const ear = new THREE.SphereGeometry(0.085, 12, 10);
+      ear.scale(1.35, 0.42, 0.55);
+
+      const hornCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0.04, 0.045, 0.01),
+        new THREE.Vector3(0.065, 0.095, 0.035)
+      ]);
+      const hornR = new THREE.TubeGeometry(hornCurve, 8, 0.018, 8, false);
+      const hornL = hornR.clone();
+      hornL.scale(-1, 1, 1);
+
+      const tag = new THREE.CylinderGeometry(0.036, 0.042, 0.012, 6);
+      tag.rotateX(Math.PI / 2);
+
+      // Parte inferior posterior redondeada y detalles
+      const lowerBase = new THREE.SphereGeometry(0.22, 16, 14);
+      lowerBase.scale(0.88, 0.68, 1.08);
+      const pin = new THREE.CapsuleGeometry(0.013, 0.045, 6, 8);
+
+      // Segmentos articulados de las extremidades (muslo/hombro, articulación, caña y pezuña)
+      const upperLeg = new THREE.CylinderGeometry(0.115, 0.068, 0.40, 14);
+      upperLeg.scale(0.84, 1.0, 1.06);
+      const joint = new THREE.SphereGeometry(0.066, 12, 10);
+      const lowerLeg = new THREE.CylinderGeometry(0.056, 0.044, 0.36, 12);
+      const hoof = new THREE.CylinderGeometry(0.048, 0.062, 0.085, 12);
+      hoof.scale(0.92, 1.0, 1.18);
+
+      // Cola fina curvada con borla final
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, -0.18, -0.06),
+        new THREE.Vector3(0, -0.45, -0.08),
+        new THREE.Vector3(0, -0.68, -0.05)
+      ]);
+      const tail = new THREE.TubeGeometry(tailCurve, 12, 0.016, 8, false);
+      const switchTuft = new THREE.ConeGeometry(0.038, 0.15, 10);
+      switchTuft.rotateX(Math.PI);
+
+      return {
+        torso, neck, skull, blaze, snout, nostril, eye,
+        ear, hornR, hornL, tag, lowerBase, pin,
+        upperLeg, joint, lowerLeg, hoof, tail, switchTuft
+      };
+    })();
+
+    function createArticulatedLeg(isFront, isLeft, folded, coatMat) {
+      const leg = new THREE.Group();
+      const legMat = (isFront && isLeft) ? coatMat : mats.cowWhite;
+
+      if (!folded) {
+        const up = new THREE.Mesh(cowGeo.upperLeg, coatMat);
+        up.position.set(0, -0.18, isFront ? 0.01 : -0.02);
+        up.rotation.x = isFront ? 0.05 : -0.12;
+        up.castShadow = true;
+        leg.add(up);
+
+        const j = new THREE.Mesh(cowGeo.joint, legMat);
+        j.position.set(0, -0.37, isFront ? 0.02 : -0.05);
+        leg.add(j);
+
+        const low = new THREE.Mesh(cowGeo.lowerLeg, mats.cowWhite);
+        low.position.set(0, -0.55, isFront ? 0.02 : -0.01);
+        low.rotation.x = isFront ? -0.02 : 0.10;
+        low.castShadow = true;
+        leg.add(low);
+
+        const hf = new THREE.Mesh(cowGeo.hoof, mats.cowHoof);
+        hf.position.set(0, -0.73, isFront ? 0.035 : 0.015);
+        leg.add(hf);
+      } else {
+        // Extremidad recogida de forma natural cuando la vaca está tumbada en el cubículo
+        const side = isLeft ? -1 : 1;
+        const up = new THREE.Mesh(cowGeo.upperLeg, coatMat);
+        up.position.set(side * 0.04, -0.06, isFront ? 0.08 : -0.06);
+        up.rotation.x = isFront ? 1.15 : -1.05;
+        up.rotation.z = side * 0.25;
+        up.castShadow = true;
+        leg.add(up);
+
+        const j = new THREE.Mesh(cowGeo.joint, mats.cowWhite);
+        j.position.set(side * 0.07, -0.14, isFront ? 0.24 : -0.22);
+        leg.add(j);
+
+        const low = new THREE.Mesh(cowGeo.lowerLeg, mats.cowWhite);
+        low.position.set(side * 0.06, -0.15, isFront ? 0.05 : -0.04);
+        low.rotation.x = isFront ? -1.42 : 1.38;
+        low.rotation.z = side * 0.18;
+        leg.add(low);
+
+        const hf = new THREE.Mesh(cowGeo.hoof, mats.cowHoof);
+        hf.position.set(side * 0.05, -0.15, isFront ? -0.12 : 0.12);
+        hf.rotation.x = Math.PI / 2;
+        leg.add(hf);
+      }
+      return leg;
+    }
+
+    function createHolsteinCow(seed, posture = 'standing') {
+      const cow = new THREE.Group();
+      const coatMat = createHolsteinCoatMaterial(seed);
+      const isLying = posture === 'lying';
+      const yOffset = isLying ? -0.52 : 0.0;
+
+      // Ligera variación individual de escala y complexión entre las 80 vacas
+      let s = seed * 313.7;
+      const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+      const bodyScale = 0.95 + rnd() * 0.10;
+      cow.scale.set(bodyScale, bodyScale * (0.98 + rnd() * 0.04), bodyScale * (0.97 + rnd() * 0.06));
+
+      // 1. Tronco redondeado esculpido
+      const torsoMesh = new THREE.Mesh(cowGeo.torso, coatMat);
+      torsoMesh.position.set(0, 1.08 + yOffset, 0);
+      if (isLying) torsoMesh.rotation.z = (seed % 2 === 0 ? 1 : -1) * 0.08;
+      torsoMesh.castShadow = true;
+      torsoMesh.receiveShadow = true;
+      cow.add(torsoMesh);
+
+      // 2. Parte inferior posterior con detalles anatómicos
+      const uGroup = new THREE.Group();
+      uGroup.position.set(0, isLying ? 0.25 : 0.68, -0.34);
+      const uMesh = new THREE.Mesh(cowGeo.lowerBase, mats.cowPink);
+      uMesh.castShadow = true;
+      uGroup.add(uMesh);
+      for (const [tx, tz] of [[-0.07, 0.07], [0.07, 0.07], [-0.07, -0.07], [0.07, -0.07]]) {
+        const tMesh = new THREE.Mesh(cowGeo.pin, mats.cowPink);
+        tMesh.position.set(tx, -0.14, tz);
+        uGroup.add(tMesh);
+      }
+      cow.add(uGroup);
+
+      // 3. Cuello arqueado y cabeza realista articulada
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.18 + yOffset, 0.68);
+      cow.add(headGroup);
+
+      const neckPitch = posture === 'eating' ? 0.56 : (isLying ? -0.08 : -0.16);
+      const baseYaw = (rnd() - 0.5) * 0.22;
+      headGroup.rotation.x = neckPitch;
+      headGroup.rotation.y = baseYaw;
+
+      const neckMesh = new THREE.Mesh(cowGeo.neck, coatMat);
+      neckMesh.castShadow = true;
+      headGroup.add(neckMesh);
+
+      const skullGroup = new THREE.Group();
+      skullGroup.position.set(0, 0.12, 0.46);
+      skullGroup.rotation.x = posture === 'eating' ? 0.18 : 0.28;
+      headGroup.add(skullGroup);
+
+      const headMat = seed % 3 === 0 ? coatMat : mats.cowBlack;
+      const skullMesh = new THREE.Mesh(cowGeo.skull, headMat);
+      skullMesh.castShadow = true;
+      skullGroup.add(skullMesh);
+
+      const blazeMesh = new THREE.Mesh(cowGeo.blaze, mats.cowWhite);
+      blazeMesh.position.set(0, 0.095, 0.02);
+      blazeMesh.rotation.x = 0.22;
+      skullGroup.add(blazeMesh);
+
+      const snoutMesh = new THREE.Mesh(cowGeo.snout, mats.cowPink);
+      snoutMesh.position.set(0, -0.045, 0.22);
+      skullGroup.add(snoutMesh);
+
+      for (const sgn of [-1, 1]) {
+        const nMesh = new THREE.Mesh(cowGeo.nostril, mats.cowBlack);
+        nMesh.position.set(sgn * 0.048, -0.03, 0.30);
+        skullGroup.add(nMesh);
+
+        const eMesh = new THREE.Mesh(cowGeo.eye, mats.cowEye);
+        eMesh.position.set(sgn * 0.125, 0.045, 0.04);
+        skullGroup.add(eMesh);
+
+        const earMesh = new THREE.Mesh(cowGeo.ear, mats.cowBlack);
+        earMesh.position.set(sgn * 0.19, 0.08, -0.07);
+        earMesh.rotation.z = sgn * -0.25;
+        earMesh.rotation.y = sgn * 0.35;
+        skullGroup.add(earMesh);
+      }
+
+      const hR = new THREE.Mesh(cowGeo.hornR, mats.cowHorn);
+      hR.position.set(0.09, 0.12, -0.09);
+      skullGroup.add(hR);
+      const hL = new THREE.Mesh(cowGeo.hornL, mats.cowHorn);
+      hL.position.set(-0.09, 0.12, -0.09);
+      skullGroup.add(hL);
+
+      const tagMesh = new THREE.Mesh(cowGeo.tag, mats.earTag);
+      tagMesh.position.set(-0.21, 0.03, -0.05);
+      skullGroup.add(tagMesh);
+
+      // 4. Extremidades articuladas (de pie o recogidas en cubículos)
+      const legCoords = [
+        [-0.21, 0.50, true,  true],
+        [ 0.21, 0.50, true,  false],
+        [-0.22, -0.52, false, true],
+        [ 0.22, -0.52, false, false]
+      ];
+      for (const [lx, lz, isFront, isLeft] of legCoords) {
+        const leg = createArticulatedLeg(isFront, isLeft, isLying, coatMat);
+        leg.position.set(lx, isLying ? 0.30 : 0.77, lz);
+        cow.add(leg);
+      }
+
+      // 5. Cola fina articulada con borla
+      const tailGroup = new THREE.Group();
+      tailGroup.position.set(0, 1.18 + yOffset, -0.78);
+      if (!isLying) {
+        const tailMesh = new THREE.Mesh(cowGeo.tail, mats.cowBlack);
+        tailGroup.add(tailMesh);
+        const tuftMesh = new THREE.Mesh(cowGeo.switchTuft, mats.cowWhite);
+        tuftMesh.position.set(0, -0.72, -0.05);
+        tailGroup.add(tuftMesh);
+      }
+      cow.add(tailGroup);
+
+      animatedCows.push({
+        group: cow,
+        headGroup,
+        tailGroup,
+        basePitch: neckPitch,
+        baseYaw,
+        phase: seed * 1.7,
+        posture
+      });
+      return cow;
+    }
+
+    let cowCounter = 0;
+    // A) 32 vacas de pie comiendo en el pasillo central de alimentación (16 Norte + 16 Sur)
+    const feedSlots = [
+      ...Array.from({ length: 8 }, (_, i) => -14.6 + i * 0.92),
+      ...Array.from({ length: 8 }, (_, i) =>   2.2 + i * 0.92)
+    ];
+    for (const fx of feedSlots) {
+      cowCounter++;
+      const cSur = createHolsteinCow(cowCounter, 'eating');
+      cSur.position.set(fx + ( (cowCounter % 3) - 1 ) * 0.04, 0, 2.62);
+      cSur.rotation.y = Math.PI + ((cowCounter % 5) - 2) * 0.03;
+      herdGroup.add(cSur);
+
+      cowCounter++;
+      const cNorte = createHolsteinCow(cowCounter, 'eating');
+      cNorte.position.set(fx + 0.25 + ( (cowCounter % 3) - 1 ) * 0.04, 0, -2.62);
+      cNorte.rotation.y = ((cowCounter % 5) - 2) * 0.03;
+      herdGroup.add(cNorte);
+    }
+
+    // B) 40 vacas tumbadas descansando/rumiando en las 4 filas de cubículos (10 por fila)
+    const allStallXs = [...xBlocks[0], ...xBlocks[1]];
+    const cubicleConfigs = [
+      { rz: -8.92, rotY: 0,        indices: [0, 2, 3, 5, 7, 9, 11, 13, 16, 18] },
+      { rz: -5.15, rotY: 0,        indices: [1, 3, 4, 6, 8, 10, 12, 15, 17, 19] },
+      { rz:  5.15, rotY: Math.PI,  indices: [0, 2, 5, 6, 8, 11, 13, 14, 17, 18] },
+      { rz:  8.92, rotY: Math.PI,  indices: [1, 3, 4, 7, 9, 10, 12, 15, 16, 19] }
+    ];
+    for (const cfg of cubicleConfigs) {
+      for (const idx of cfg.indices) {
+        cowCounter++;
+        const cLie = createHolsteinCow(cowCounter, 'lying');
+        cLie.position.set(allStallXs[idx], 0.02, cfg.rz);
+        cLie.rotation.y = cfg.rotY + ((cowCounter % 3) - 1) * 0.04;
+        herdGroup.add(cLie);
+      }
+    }
+
+    // C) 8 vacas de pie circulando en pasillos y bebiendo en los bebederos Inox
+    const alleyCows = [
+      [-14.5, -6.95,  Math.PI / 2],
+      [ -7.5, -6.95, -Math.PI / 2],
+      [  0.0, -3.85,  Math.PI],
+      [  9.5, -6.95,  Math.PI / 2],
+      [-10.2,  6.95, -Math.PI / 2],
+      [  0.0,  3.85,  0.0],
+      [  6.8,  6.95,  Math.PI / 2],
+      [ 14.5,  6.95, -Math.PI / 2]
+    ];
+    for (const [ax, az, arot] of alleyCows) {
+      cowCounter++;
+      const cStand = createHolsteinCow(cowCounter, 'standing');
+      cStand.position.set(ax, 0, az);
+      cStand.rotation.y = arot + ((cowCounter % 5) - 2) * 0.05;
+      herdGroup.add(cStand);
+    }
+
+    // ============================================================================
+    // 7. LOS 3 ACTUADORES DEL SISTEMA DE CONTROL (u1, u2, u3) + PARTÍCULAS
+    // ============================================================================
+    const actuatorsGroup = new THREE.Group();
+    scene.add(actuatorsGroup);
+
+    // --- ACTUADOR u1: 2 Grandes Extractores Axiales (Hastial Oeste) + Admisión (Este) ---
+    const fanRotors = [];
+    const exhaustLouvers = [];
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.04, 0.08);
+    bladeShape.quadraticCurveTo(-0.11, 0.34, -0.07, 0.62);
+    bladeShape.quadraticCurveTo(0.0, 0.67, 0.08, 0.61);
+    bladeShape.quadraticCurveTo(0.11, 0.32, 0.04, 0.08);
+    bladeShape.closePath();
+    const fanBladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.018, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 });
+    fanBladeGeo.rotateY(Math.PI / 2);
+
+    for (const fz of [-5.5, 5.5]) {
+      const fx = -BARN.L / 2 - 0.12;
+      const fy = 2.38;
+      // Carcasa cuadrada galvanizada (1.68 x 1.68 m) + tobera cilíndrica interior
+      makeBox(0.48, 0.10, 1.68, mats.fanHousing, fx, fy + 0.79, fz, actuatorsGroup);
+      makeBox(0.48, 0.10, 1.68, mats.fanHousing, fx, fy - 0.79, fz, actuatorsGroup);
+      makeBox(0.48, 1.48, 0.10, mats.fanHousing, fx, fy, fz - 0.79, actuatorsGroup);
+      makeBox(0.48, 1.48, 0.10, mats.fanHousing, fx, fy, fz + 0.79, actuatorsGroup);
+
+      // Rejilla interior de seguridad
+      for (let g = -5; g <= 5; g++) {
+        makeBox(0.018, 0.014, 1.44, mats.galvanizedSteel, fx + 0.21, fy + g * 0.12, fz, actuatorsGroup, false, false);
+        makeBox(0.018, 1.44, 0.014, mats.galvanizedSteel, fx + 0.21, fy, fz + g * 0.12, actuatorsGroup, false, false);
+      }
+
+      // Lamas exteriores de sobrepresión en el extractor (cerradas a u1 = 0%, abiertas a u1 = 100%)
+      for (let s = -5; s <= 5; s++) {
+        const slat = makeBox(0.12, 0.022, 1.46, mats.galvanizedSteel, fx - 0.22, fy + s * 0.125, fz, actuatorsGroup, false, false);
+        exhaustLouvers.push(slat);
+      }
+
+      // Rotor con buje central + 6 aspas aerodinámicas curvadas giratorias
+      const rotor = new THREE.Group();
+      rotor.position.set(fx, fy, fz);
+      actuatorsGroup.add(rotor);
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.28, 20), mats.structuralSteel);
+      hub.rotation.z = Math.PI / 2;
+      rotor.add(hub);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), mats.fanBlade);
+      nose.position.set(-0.10, 0, 0);
+      rotor.add(nose);
+
+      for (let b = 0; b < 6; b++) {
+        const pivot = new THREE.Group();
+        pivot.rotation.x = (b * Math.PI * 2) / 6;
+        const blade = new THREE.Mesh(fanBladeGeo, mats.fanBlade);
+        blade.rotation.y = 0.52; // Ángulo de paso axial
+        pivot.add(blade);
+        rotor.add(pivot);
+      }
+      fanRotors.push(rotor);
+    }
+
+    // 4 Rejillas de admisión de aire en el hastial Este (X = +18.1 m) con lamas orientables
+    const intakeLouvers = [];
+    for (const lz of [-7.2, -4.1, 4.1, 7.2]) {
+      const lx = BARN.L / 2 + 0.12;
+      const ly = 2.38;
+      makeBox(0.28, 1.18, 1.85, mats.fanHousing, lx, ly, lz, actuatorsGroup);
+      for (let s = -4; s <= 4; s++) {
+        const slat = makeBox(0.26, 0.03, 1.72, mats.galvanizedSteel, lx + 0.04, ly + s * 0.11, lz, actuatorsGroup, false, false);
+        intakeLouvers.push(slat);
+      }
+    }
+
+    // Flujo laminar de aire interior (partículas de corriente Este -> Oeste proporcionales a u1)
+    const airCount = 420;
+    const airGeo = new THREE.BufferGeometry();
+    const airPos = new Float32Array(airCount * 3);
+    for (let i = 0; i < airCount; i++) {
+      airPos[i * 3]     = (Math.random() - 0.5) * 34.5;
+      airPos[i * 3 + 1] = 0.7 + Math.random() * 2.8;
+      airPos[i * 3 + 2] = (Math.random() - 0.5) * 18.0;
+    }
+    airGeo.setAttribute('position', new THREE.BufferAttribute(airPos, 3));
+    const airMat = new THREE.PointsMaterial({
+      color: CONFIG.colors.airParticles,
+      size: 0.18,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const airParticles = new THREE.Points(airGeo, airMat);
+    actuatorsGroup.add(airParticles);
+
+    // --- ACTUADOR u2: Calefactor Auxiliar (Aerotermos suspendidos hasta 50 kW) ---
+    const heaterLights = [];
+    for (const [hx, hz, rotY] of [[6.0, -1.85, -0.25], [6.0, 1.85, 0.25]]) {
+      const hGroup = new THREE.Group();
+      hGroup.position.set(hx, 3.45, hz);
+      hGroup.rotation.y = rotY;
+      actuatorsGroup.add(hGroup);
+
+      // Carcasa roja aislada + soportes a correas de cubierta
+      makeBox(0.95, 0.72, 0.85, mats.heaterBody, 0, 0, 0, hGroup);
+      makeBox(0.04, 0.65, 0.04, mats.galvanizedSteel, 0, 0.65, -0.32, hGroup);
+      makeBox(0.04, 0.65, 0.04, mats.galvanizedSteel, 0, 0.65,  0.32, hGroup);
+
+      // Resistencias térmicas incandescentes en el difusor frontal
+      for (const gy of [-0.20, -0.07, 0.07, 0.20]) {
+        makeBox(0.07, 0.055, 0.72, mats.heaterGlow, -0.48, gy, 0, hGroup, false, false);
+      }
+
+      const pLight = new THREE.PointLight(0xff5511, 0.0, 14.0, 1.6);
+      pLight.position.set(hx - 0.7, 3.3, hz);
+      actuatorsGroup.add(pLight);
+      heaterLights.push(pLight);
+    }
+
+    // --- ACTUADOR u3: Nebulización Evaporativa Alta Presión (ASABE EP460 > 7 bar, solo Modelo CIGR) ---
+    const mistingGroup = new THREE.Group();
+    mistingGroup.visible = state.showMisting;
+    actuatorsGroup.add(mistingGroup);
+
+    const mistLineZs = [-5.5, -2.4, 2.4, 5.5];
+    const nozzleXs = Array.from({ length: 11 }, (_, i) => -14.0 + i * 2.8);
+    const nozzleCoords = [];
+
+    for (const mz of mistLineZs) {
+      // Tubería fina de acero inoxidable (Ø 25 mm) suspendida a 2.95 m
+      const pipeGeo = new THREE.CylinderGeometry(0.018, 0.018, 32.0, 10);
+      pipeGeo.rotateZ(Math.PI / 2);
+      const pipe = new THREE.Mesh(pipeGeo, mats.stainlessSteel);
+      pipe.position.set(0, 2.95, mz);
+      mistingGroup.add(pipe);
+
+      for (const nx of nozzleXs) {
+        makeBox(0.04, 0.08, 0.04, mats.stainlessSteel, nx, 2.91, mz, mistingGroup, false, false);
+        nozzleCoords.push([nx, 2.87, mz]);
+      }
+    }
+
+    // Sistema de partículas de niebla evaporativa micronizada (44 boquillas * 45 gotas = 1980 partículas)
+    const dropsPerNozzle = 45;
+    const totalMistDrops = nozzleCoords.length * dropsPerNozzle;
+    const mistGeo = new THREE.BufferGeometry();
+    const mistPos = new Float32Array(totalMistDrops * 3);
+    const mistVel = new Float32Array(totalMistDrops * 3);
+
+    for (let n = 0; n < nozzleCoords.length; n++) {
+      const [nx, ny, nz] = nozzleCoords[n];
+      for (let d = 0; d < dropsPerNozzle; d++) {
+        const idx = (n * dropsPerNozzle + d) * 3;
+        const life = Math.random();
+        const angle = Math.random() * Math.PI * 2;
+        const spread = (0.06 + Math.random() * 0.36) * life;
+        mistPos[idx]     = nx + Math.cos(angle) * spread;
+        mistPos[idx + 1] = ny - life * 1.15;
+        mistPos[idx + 2] = nz + Math.sin(angle) * spread;
+        mistVel[idx]     = Math.cos(angle) * (0.08 + Math.random() * 0.22);
+        mistVel[idx + 1] = -(0.55 + Math.random() * 0.45);
+        mistVel[idx + 2] = Math.sin(angle) * (0.08 + Math.random() * 0.22);
+      }
+    }
+    mistGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
+    const mistMat = new THREE.PointsMaterial({
+      color: CONFIG.colors.mistParticles,
+      size: 0.095,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const mistParticles = new THREE.Points(mistGeo, mistMat);
+    mistingGroup.add(mistParticles);
+
+    // ============================================================================
+    // 8. INSTRUMENTACIÓN INTERIOR (SONDAS T, RH, CO2) E ILUMINACIÓN ARQUITECTÓNICA
+    // ============================================================================
+    const sensorPositions = [-9.0, 0.0, 9.0];
+    for (const sx of sensorPositions) {
+      const sGroup = new THREE.Group();
+      sGroup.position.set(sx, 2.25, 0.0);
+      scene.add(sGroup);
+
+      // Caja IP65 + tubos sensores aspirados (T, RH, NDIR CO2) + mástil + LED
+      makeBox(0.28, 0.34, 0.22, mats.sensorBox, 0, 0, 0, sGroup);
+      makeBox(0.06, 0.06, 0.02, mats.sensorLed, 0, 0.08, 0.115, sGroup, false, false);
+      makeBox(0.025, 1.65, 0.025, mats.galvanizedSteel, 0, 1.0, 0, sGroup, false, false);
+      for (const px of [-0.07, 0.0, 0.07]) {
+        makeBox(0.035, 0.14, 0.035, mats.stainlessSteel, px, -0.24, 0, sGroup, false, false);
+      }
+    }
+
+    // Iluminación ambiental tipo cielo/tierra + Sol con sombras suaves PCFSoftShadowMap sin artefactos + Contraste
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x29323d, 0.85);
+    hemiLight.position.set(0, 35, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff8eb, 1.85);
+    sunLight.position.set(-20, 36, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 4;
+    sunLight.shadow.camera.far = 85;
+    sunLight.shadow.camera.left = -24;
+    sunLight.shadow.camera.right = 24;
+    sunLight.shadow.camera.top = 20;
+    sunLight.shadow.camera.bottom = -20;
+    sunLight.shadow.bias = -0.0003;
+    sunLight.shadow.normalBias = 0.025;
+    sunLight.shadow.radius = 2.0;
+    scene.add(sunLight);
+
+    // Luz direccional secundaria de rebote suave para dar volumen arquitectónico
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+    fillLight.position.set(24, 18, -18);
+    scene.add(fillLight);
+
+    // 10 Luminarias industriales LED suspendidas en el interior
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: new THREE.Color(0xfef3c7),
+      emissiveIntensity: 2.2
+    });
+    for (const lx of [-12.0, -6.0, 0.0, 6.0, 12.0]) {
+      for (const lz of [-3.4, 3.4]) {
+        makeBox(1.10, 0.08, 0.28, mats.structuralSteel, lx, 3.82, lz, barnGroup, false, false);
+        makeBox(1.02, 0.03, 0.22, ledMat, lx, 3.77, lz, barnGroup, false, false);
+      }
+    }
+    for (const lx of [-11.0, 0.0, 11.0]) {
+      for (const lz of [-3.2, 3.2]) {
+        const pLed = new THREE.PointLight(0xfff7ed, 0.65, 16.0, 1.3);
+        pLed.position.set(lx, 3.55, lz);
+        scene.add(pLed);
+      }
+    }
+
+    // ============================================================================
+    // 9. MODELO FÍSICO DINÁMICO EN TIEMPO REAL (DIN 18910 / ASABE EP460)
+    // ============================================================================
+    function stepThermodynamicModel(dt) {
+      // Modo de control automático opcional para probar regulación frente a clima extremo
+      if (state.autoControl) {
+        const u1_temp = THREE.MathUtils.clamp((state.T_int - 14.0) * 8.5, 0, 100);
+        const u1_co2  = THREE.MathUtils.clamp((state.CO2_int - 900) * 0.04, 0, 100);
+        state.u1 = Math.round(Math.max(u1_temp, u1_co2));
+        state.u2 = state.T_int < 12.0 ? Math.round(THREE.MathUtils.clamp((13.5 - state.T_int) * 22.0, 0, 100)) : 0;
+        state.u3 = state.T_int > 24.0 ? Math.round(THREE.MathUtils.clamp((state.T_int - 23.5) * 18.0, 0, 100)) : 0;
+
+        document.getElementById('slider-u1').value = state.u1;
+        document.getElementById('slider-u2').value = state.u2;
+        document.getElementById('slider-u3').value = state.u3;
+      }
+
+      // 1. Caudal volumétrico de ventilación forzada u1: [0.1 .. 15.0 m³/s] (hasta 54 000 m³/h)
+      const Q_vent = 0.1 + (state.u1 / 100.0) * 14.9; // m³/s
+      const rho_air = 1.20; // kg/m³
+      const cp_air = 1006.0; // J/(kg·K)
+
+      // 2. Potencia térmica del calefactor auxiliar u2: [0 .. 50 000 W]
+      const P_heater = (state.u2 / 100.0) * 50000.0; // W
+
+      // 3. Enfriamiento evaporativo de alta presión u3 (ASABE EP460 > 7 bar)
+      const evapFactor = Math.max(0.12, 1.0 - state.RH_int / 95.0);
+      const P_evap = (state.u3 / 100.0) * 68000.0 * evapFactor; // W de calor latente absorbido
+
+      // 4. Calor sensible metabólico de las 80 vacas Holstein-Friesian (~650 kg, CIGR 2002)
+      const Q_cows_sensible = BARN.N_cows * Math.max(380.0, 720.0 - 12.0 * (state.T_int - 15.0));
+
+      // 5. Balance térmico dinámico hacia el estado estacionario
+      const UA_total = BARN.UA + rho_air * cp_air * Q_vent;
+      const T_eq = state.T_ext + (Q_cows_sensible + P_heater - P_evap) / UA_total;
+      const tau_sim = 1.8;
+      state.T_int += ((T_eq - state.T_int) / tau_sim) * dt;
+
+      // 6. Balance de Humedad Relativa interior (%)
+      const rhTarget = THREE.MathUtils.clamp(
+        state.RH_ext * 0.72 + 16.0 + (22.0 / (Q_vent + 0.6)) + (state.u3 * 0.28) - (state.u2 * 0.18),
+        25.0, 94.0
+      );
+      state.RH_int += ((rhTarget - state.RH_int) / tau_sim) * dt;
+
+      // 7. Balance de CO2 interior (ppm)
+      const co2Target = THREE.MathUtils.clamp(420.0 + (4.4 * 1000.0) / (Q_vent + 0.35), 435.0, 4800.0);
+      state.CO2_int += ((co2Target - state.CO2_int) / tau_sim) * dt;
+
+      // 8. Índice THI (Temperature-Humidity Index, NRC 1971 para vacuno lechero)
+      state.THI = (1.8 * state.T_int + 32.0) - (0.55 - 0.0055 * state.RH_int) * (1.8 * state.T_int - 26.0);
+    }
+
+    // ============================================================================
+    // 10. ACTUALIZACIÓN DE INTERFAZ HUD, CÁMARAS Y API EXTERNA (window.Establo3D)
+    // ============================================================================
+    const floatingTag = document.getElementById('probe-floating-tag');
+    const floatingTagText = document.getElementById('probe-tag-text');
+    const probeWorldPos = new THREE.Vector3(0, 2.65, 0);
+
+    function updateHUD() {
+      const Q_m3s = 0.1 + (state.u1 / 100.0) * 14.9;
+      const Q_m3h = Math.round(Q_m3s * 3600);
+      const P_kw = ((state.u2 / 100.0) * 50.0).toFixed(1);
+      const Mist_lh = ((state.u3 / 100.0) * 220.32).toFixed(0);
+
+      document.getElementById('readout-u1').textContent = `${state.u1}% (${Q_m3s.toFixed(2)} m³/s | ${Q_m3h.toLocaleString('es-ES')} m³/h)`;
+      document.getElementById('readout-u2').textContent = `${state.u2}% (${P_kw} kW)`;
+      document.getElementById('readout-u3').textContent = `${state.u3}% (${Mist_lh} L/h · >7 bar)`;
+      document.getElementById('readout-text').textContent = `${state.T_ext >= 0 ? '+' : ''}${state.T_ext.toFixed(1)} °C`;
+      document.getElementById('readout-rhext').textContent = `${state.RH_ext.toFixed(0)} %`;
+
+      // Tarjetas de sensores
+      document.getElementById('val-t').textContent = `${state.T_int.toFixed(1)} °C`;
+      document.getElementById('val-rh').textContent = `${state.RH_int.toFixed(1)} %`;
+      document.getElementById('val-co2').textContent = `${Math.round(state.CO2_int)} ppm`;
+      document.getElementById('val-thi').textContent = state.THI.toFixed(1);
+
+      const setDot = (id, status) => {
+        const el = document.getElementById(id);
+        const col = status === 'ok' ? 'var(--ok)' : status === 'warn' ? 'var(--warn)' : 'var(--danger)';
+        el.style.background = col;
+        el.style.boxShadow = `0 0 8px ${col}`;
+      };
+
+      if (state.T_int >= 5 && state.T_int <= 22) {
+        setDot('dot-t', 'ok');
+        document.getElementById('sub-t').textContent = 'Zona termoneutra (5–22 °C)';
+      } else if (state.T_int > 22 && state.T_int <= 26) {
+        setDot('dot-t', 'warn');
+        document.getElementById('sub-t').textContent = 'Alerta templada-cálida';
+      } else {
+        setDot('dot-t', 'danger');
+        document.getElementById('sub-t').textContent = state.T_int < 5 ? 'Riesgo estrés por frío' : 'Estrés térmico por calor';
+      }
+
+      setDot('dot-rh', (state.RH_int >= 45 && state.RH_int <= 78) ? 'ok' : (state.RH_int <= 85 ? 'warn' : 'danger'));
+      setDot('dot-co2', state.CO2_int < 2000 ? 'ok' : (state.CO2_int < 3000 ? 'warn' : 'danger'));
+
+      if (state.THI < 68) {
+        setDot('dot-thi', 'ok');
+        document.getElementById('sub-thi').textContent = 'Confort productivo (THI < 68)';
+      } else if (state.THI < 72) {
+        setDot('dot-thi', 'warn');
+        document.getElementById('sub-thi').textContent = 'Estrés térmico leve (68–72)';
+      } else {
+        setDot('dot-thi', 'danger');
+        document.getElementById('sub-thi').textContent = 'Estrés térmico moderado/severo';
+      }
+
+      // Actualizar etiqueta 3D flotante sobre la sonda central
+      floatingTagText.textContent = state.showMisting
+        ? `${state.T_int.toFixed(1)} °C | ${state.RH_int.toFixed(0)}% RH | ${Math.round(state.CO2_int)} ppm`
+        : `${state.T_int.toFixed(1)} °C | ${Math.round(state.CO2_int)} ppm`;
+      const proj = probeWorldPos.clone().project(camera);
+      if (proj.z < 1.0 && CONFIG.showHUD) {
+        const x = (proj.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-(proj.y * 0.5) + 0.5) * window.innerHeight;
+        floatingTag.style.left = `${x}px`;
+        floatingTag.style.top = `${y}px`;
+        floatingTag.style.display = 'block';
+      } else {
+        floatingTag.style.display = 'none';
+      }
+    }
+
+    // Eventos de los Sliders y Botones
+    document.getElementById('slider-u1').addEventListener('input', (e) => { state.u1 = Number(e.target.value); });
+    document.getElementById('slider-u2').addEventListener('input', (e) => { state.u2 = Number(e.target.value); });
+    document.getElementById('slider-u3').addEventListener('input', (e) => { state.u3 = Number(e.target.value); });
+    document.getElementById('slider-text').addEventListener('input', (e) => { state.T_ext = Number(e.target.value); });
+    document.getElementById('slider-rhext').addEventListener('input', (e) => { state.RH_ext = Number(e.target.value); });
+
+    const btnAuto = document.getElementById('btn-auto-control');
+    btnAuto.addEventListener('click', () => {
+      state.autoControl = !state.autoControl;
+      btnAuto.textContent = state.autoControl ? 'Modo: Automático' : 'Modo: Manual';
+      btnAuto.classList.toggle('active', state.autoControl);
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.T_ext = Number(btn.dataset.t);
+        state.RH_ext = Number(btn.dataset.rh);
+        document.getElementById('slider-text').value = state.T_ext;
+        document.getElementById('slider-rhext').value = state.RH_ext;
+        if (!state.autoControl) {
+          state.u1 = Number(btn.dataset.u1);
+          state.u2 = Number(btn.dataset.u2);
+          state.u3 = Number(btn.dataset.u3);
+          document.getElementById('slider-u1').value = state.u1;
+          document.getElementById('slider-u2').value = state.u2;
+          document.getElementById('slider-u3').value = state.u3;
+        }
+      });
+    });
+
+    // Conmutador de cubierta / corte arquitectónico
+    function applyRoofMode(mode) {
+      state.roofMode = mode;
+      document.querySelectorAll('.roof-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      if (mode === 'cutaway') {
+        northRoof.visible = true;
+        southRoofWest.visible = true;
+        southRoofEast.visible = true;
+        purWest.visible = true;
+        purEast.visible = true;
+        southRoofCenter.visible = false;
+        southCutawayWall.visible = false;
+        ridgeCap.visible = true;
+      } else if (mode === 'semitransp') {
+        northRoof.visible = true;
+        northRoof.material = mats.sandwichRoofTransp;
+        southRoofWest.visible = true;
+        southRoofEast.visible = true;
+        purWest.visible = true;
+        purEast.visible = true;
+        southRoofCenter.visible = true;
+        southRoofCenter.material = mats.sandwichRoofTransp;
+        southCutawayWall.visible = true;
+        southCutawayWall.material = mats.sandwichRoofTransp;
+        ridgeCap.visible = true;
+      } else if (mode === 'closed') {
+        northRoof.visible = true;
+        northRoof.material = mats.sandwichRoof;
+        southRoofWest.visible = true;
+        southRoofEast.visible = true;
+        purWest.visible = false;
+        purEast.visible = false;
+        southRoofCenter.visible = true;
+        southRoofCenter.material = mats.sandwichRoof;
+        southCutawayWall.visible = true;
+        southCutawayWall.material = mats.sandwichWall;
+        ridgeCap.visible = true;
+      } else if (mode === 'open') {
+        northRoof.visible = false;
+        southRoofWest.visible = false;
+        southRoofEast.visible = false;
+        purWest.visible = false;
+        purEast.visible = false;
+        southRoofCenter.visible = false;
+        southCutawayWall.visible = false;
+        ridgeCap.visible = false;
+      }
+    }
+
+    document.querySelectorAll('.roof-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyRoofMode(btn.dataset.mode));
+    });
+
+    // Presets de cámara orbital (con Vista Cenital limpia como vista por defecto)
+    const camPresets = {
+      zenith:   { pos: [0.0, 44.0, 0.01], target: [0.0, 0.0, 0.0] },
+      overview: { pos: [-28, 16, 26],     target: [-1.5, 1.8, 0] },
+      interior: { pos: [-14.5, 2.3, 0.0], target: [6.0, 1.6, 0.0] },
+      fans:     { pos: [-25.5, 4.2, 8.5], target: [-18.0, 2.4, 2.0] },
+      heaters:  { pos: [0.5, 3.3, 4.2],   target: [6.0, 3.4, -0.5] },
+      misting:  { pos: [-6.5, 3.1, 6.2],  target: [2.0, 2.6, 2.4] },
+      sensors:  { pos: [-3.2, 2.5, 2.4],  target: [0.0, 2.25, 0.0] }
+    };
+
+    function applyCameraPreset(camKey) {
+      const p = camPresets[camKey] || camPresets.zenith;
+      camera.position.set(...p.pos);
+      controls.target.set(...p.target);
+      controls.update();
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.cam === camKey);
+      });
+      // En vista cenital por defecto ocultamos cubierta si estaba en cerrado para ver toda la planta limpia
+      if (camKey === 'zenith' && state.roofMode === 'closed') {
+        applyRoofMode('open');
+      }
+    }
+
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyCameraPreset(btn.dataset.cam));
+    });
+
+    // Inicializar modo de cubierta y cámara por defecto según bloque CONFIG
+    applyRoofMode(CONFIG.initialRoofMode);
+    applyCameraPreset(CONFIG.initialCamera);
+
+    // ============================================================================
+    // API PÚBLICA PARA INTEGRACIÓN CON PÁGINA WEB MAESTRA / SIMULADOR EXTERNO
+    // Uso: window.Establo3D.setEstado({ u1: 80, u2: 0, u3: 50, T_ext: 30, ... })
+    // ============================================================================
+    window.Establo3D = {
+      CONFIG,
+      BARN,
+      state,
+      setEstado(nuevoEstado = {}) {
+        if (typeof nuevoEstado.u1 === 'number') {
+          state.u1 = THREE.MathUtils.clamp(nuevoEstado.u1, 0, 100);
+          document.getElementById('slider-u1').value = state.u1;
+        }
+        if (typeof nuevoEstado.u2 === 'number') {
+          state.u2 = THREE.MathUtils.clamp(nuevoEstado.u2, 0, 100);
+          document.getElementById('slider-u2').value = state.u2;
+        }
+        if (typeof nuevoEstado.u3 === 'number') {
+          state.u3 = THREE.MathUtils.clamp(nuevoEstado.u3, 0, 100);
+          document.getElementById('slider-u3').value = state.u3;
+        }
+        if (typeof nuevoEstado.T_ext === 'number') {
+          state.T_ext = nuevoEstado.T_ext;
+          document.getElementById('slider-text').value = state.T_ext;
+        }
+        if (typeof nuevoEstado.RH_ext === 'number') {
+          state.RH_ext = nuevoEstado.RH_ext;
+          document.getElementById('slider-rhext').value = state.RH_ext;
+        }
+        if (typeof nuevoEstado.T_int === 'number') state.T_int = nuevoEstado.T_int;
+        if (typeof nuevoEstado.RH_int === 'number') state.RH_int = nuevoEstado.RH_int;
+        if (typeof nuevoEstado.CO2_int === 'number') state.CO2_int = nuevoEstado.CO2_int;
+        if (typeof nuevoEstado.THI === 'number') state.THI = nuevoEstado.THI;
+        if (typeof nuevoEstado.autoControl === 'boolean') {
+          state.autoControl = nuevoEstado.autoControl;
+          btnAuto.textContent = state.autoControl ? 'Modo: Automático' : 'Modo: Manual';
+          btnAuto.classList.toggle('active', state.autoControl);
+        }
+        if (typeof nuevoEstado.showMisting === 'boolean') {
+          state.showMisting = nuevoEstado.showMisting;
+          mistingGroup.visible = state.showMisting;
+          if (!state.showMisting) {
+            state.u3 = 0;
+            document.getElementById('slider-u3').value = 0;
+          }
+        }
+        if (typeof nuevoEstado.roofMode === 'string') applyRoofMode(nuevoEstado.roofMode);
+        if (typeof nuevoEstado.camera === 'string') applyCameraPreset(nuevoEstado.camera);
+        if (typeof nuevoEstado.showHUD === 'boolean') applyHUDVisibility(nuevoEstado.showHUD);
+        updateHUD();
+      },
+      getEstado() {
+        return { ...state };
+      },
+      setCamera: applyCameraPreset,
+      setRoofMode: applyRoofMode,
+      setHUD: applyHUDVisibility
+    };
+
+    // Soporte adicional mediante postMessage para iframes embebidos
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'ESTABLO3D_SET_ESTADO') {
+        window.Establo3D.setEstado(event.data.payload || event.data);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ============================================================================
+    // 11. BUCLE PRINCIPAL DE ANIMACIÓN Y SIMULACIÓN (60 FPS)
+    // ============================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const elapsed = clock.getElapsedTime();
+
+      // 1. Paso del modelo termodinámico DIN 18910 / ASABE EP460
+      stepThermodynamicModel(dt);
+
+      // 2. Animación Actuador u1 (a u1 = 0% las aspas están 100% paradas: 0.0 rad/s; escalado evidente hasta u1 = 100%)
+      const u1Norm = THREE.MathUtils.clamp(state.u1 / 100.0, 0.0, 1.0);
+      const fanOmega = u1Norm <= 0.001 ? 0.0 : u1Norm * CONFIG.u1MaxOmegaRadS; // rad/s (0 rad/s a u1=0%)
+      for (const rotor of fanRotors) {
+        rotor.rotation.x += fanOmega * dt;
+      }
+
+      // Apertura proporcional de lamas de admisión (Este) y sobrepresión (Oeste)
+      const intakeAngle = -1.22 + u1Norm * 1.18;  // Cerradas (-1.22 rad) a u1=0%, abiertas a u1=100%
+      for (const slat of intakeLouvers) {
+        slat.rotation.z = intakeAngle;
+      }
+      const exhaustAngle = 1.25 - u1Norm * 1.20;
+      for (const slat of exhaustLouvers) {
+        slat.rotation.z = exhaustAngle;
+      }
+
+      // Flujo laminar de aire interior proporcional a u1 (parado e invisible a u1 = 0%)
+      airMat.opacity = u1Norm * 0.68;
+      airMat.size = 0.12 + u1Norm * 0.12;
+      const airSpeed = u1Norm * CONFIG.u1MaxAirSpeed;
+      if (airSpeed > 0.001) {
+        const aArr = airGeo.attributes.position.array;
+        for (let i = 0; i < airCount; i++) {
+          aArr[i * 3] -= airSpeed * dt;
+          if (aArr[i * 3] < -17.6) aArr[i * 3] = 17.6;
+        }
+        airGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 3. Animación Actuador u2 (Emisión térmica cálida en resistencias de aerotermos 50 kW)
+      const u2Norm = state.u2 / 100.0;
+      mats.heaterGlow.emissiveIntensity = u2Norm * (4.5 + 0.5 * Math.sin(elapsed * 8.0));
+      for (const hl of heaterLights) {
+        hl.intensity = u2Norm * 3.8;
+      }
+
+      // 4. Animación Actuador u3 (Nebulización evaporativa de alta presión ASABE EP460 > 7 bar)
+      const u3Norm = state.u3 / 100.0;
+      mistMat.opacity = u3Norm * 0.62;
+      if (u3Norm > 0.01) {
+        const mArr = mistGeo.attributes.position.array;
+        for (let n = 0; n < nozzleCoords.length; n++) {
+          const [nx, ny, nz] = nozzleCoords[n];
+          for (let d = 0; d < dropsPerNozzle; d++) {
+            const idx = (n * dropsPerNozzle + d) * 3;
+            mArr[idx]     += mistVel[idx] * dt * (0.5 + 0.8 * u3Norm);
+            mArr[idx + 1] += mistVel[idx + 1] * dt * (0.6 + 0.7 * u3Norm);
+            mArr[idx + 2] += mistVel[idx + 2] * dt * (0.5 + 0.8 * u3Norm);
+            if (mArr[idx + 1] < ny - 1.25) {
+              mArr[idx]     = nx;
+              mArr[idx + 1] = ny;
+              mArr[idx + 2] = nz;
+            }
+          }
+        }
+        mistGeo.attributes.position.needsUpdate = true;
+      }
+
+      // 5. Micro-animación orgánica del rebaño de 80 vacas Holstein (cabeza, rumia y balanceo de cola)
+      for (const c of animatedCows) {
+        c.headGroup.rotation.x = c.basePitch + Math.sin(elapsed * 1.8 + c.phase) * 0.045;
+        c.headGroup.rotation.y = c.baseYaw + Math.cos(elapsed * 1.1 + c.phase) * 0.04;
+        if (c.posture !== 'lying') {
+          c.tailGroup.rotation.z = Math.sin(elapsed * 2.4 + c.phase * 1.3) * 0.08;
+        }
+      }
+
+      controls.update();
+      updateHUD();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
