@@ -285,6 +285,70 @@
       z-index: 5;
       box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
+    /* Bocadillos flotantes 3D sobre los 3 actuadores (u1, u2, u3) */
+    .act-callout {
+      position: fixed;
+      pointer-events: none;
+      transform: translate(-50%, -115%);
+      background: rgba(13, 18, 26, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 9px;
+      padding: 5px 9px;
+      min-width: 112px;
+      color: #f8fafc;
+      font-size: 11px;
+      line-height: 1.25;
+      z-index: 6;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      display: none;
+    }
+    .act-callout::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: rgba(13, 18, 26, 0.9);
+    }
+    .act-callout .co-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .act-callout .co-bar {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 4px 0 3px;
+      overflow: hidden;
+    }
+    .act-callout .co-bar > i {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+    .act-callout .co-sub {
+      font-size: 10px;
+      color: #cbd5e1;
+    }
+    .co-u1 { border-color: rgba(56, 189, 248, 0.7); }
+    .co-u1 .co-val { color: var(--accent-u1); }
+    .co-u1 .co-bar > i { background: var(--accent-u1); }
+    .co-u2 { border-color: rgba(251, 146, 60, 0.75); }
+    .co-u2 .co-val { color: var(--accent-u2); }
+    .co-u2 .co-bar > i { background: var(--accent-u2); }
+    .co-u3 { border-color: rgba(45, 212, 191, 0.75); }
+    .co-u3 .co-val { color: var(--accent-u3); }
+    .co-u3 .co-bar > i { background: var(--accent-u3); }
+
     /* Oculta el HUD interno al instante en modo embebido (evita destello al cargar Three.js) */
     html.is-embed .hud-header,
     html.is-embed .telemetry-bar,
@@ -318,6 +382,23 @@
   <!-- 3D Floating Sensor Telemetry Tag -->
   <div id="probe-floating-tag" class="probe-label">
     Sonda Central IP65: <span id="probe-tag-text">18.0 °C | 65% RH | 850 ppm</span>
+  </div>
+
+  <!-- Bocadillos 3D de apertura en tiempo real sobre u1, u2 y u3 -->
+  <div id="callout-u1" class="act-callout co-u1">
+    <div class="co-head"><span>u₁ Extractores</span><span id="co-u1-val" class="co-val">35.0%</span></div>
+    <div class="co-bar"><i id="co-u1-bar" style="width:35%"></i></div>
+    <div id="co-u1-sub" class="co-sub">q = 5.32 m³/s</div>
+  </div>
+  <div id="callout-u2" class="act-callout co-u2">
+    <div class="co-head"><span>u₂ Calefactor</span><span id="co-u2-val" class="co-val">0.0%</span></div>
+    <div class="co-bar"><i id="co-u2-bar" style="width:0%"></i></div>
+    <div id="co-u2-sub" class="co-sub">Qₕ = 0.0 kW</div>
+  </div>
+  <div id="callout-u3" class="act-callout co-u3">
+    <div class="co-head"><span>u₃ Nebulización</span><span id="co-u3-val" class="co-val">0.0%</span></div>
+    <div class="co-bar"><i id="co-u3-bar" style="width:0%"></i></div>
+    <div id="co-u3-sub" class="co-sub">0 L/h</div>
   </div>
 
   <!-- Header -->
@@ -1915,6 +1996,27 @@
       } else {
         floatingTag.style.display = 'none';
       }
+
+      // Actualizar bocadillos 3D de apertura sobre u1, u2 y u3 (visibles siempre, incluido modo embebido)
+      const placeCallout = (id, worldPos, visible, pct, subTxt) => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        if (!visible) { box.style.display = 'none'; return; }
+        const p = worldPos.clone().project(camera);
+        const x = (p.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-(p.y * 0.5) + 0.5) * window.innerHeight;
+        const inView = p.z < 1.0 && x > -60 && x < window.innerWidth + 60 && y > -40 && y < window.innerHeight + 40;
+        if (!inView) { box.style.display = 'none'; return; }
+        box.style.left = `${x}px`;
+        box.style.top = `${y}px`;
+        box.style.display = 'block';
+        document.getElementById(`${id.replace('callout-', 'co-')}-val`).textContent = `${pct.toFixed(1)}%`;
+        document.getElementById(`${id.replace('callout-', 'co-')}-bar`).style.width = `${THREE.MathUtils.clamp(pct, 0, 100)}%`;
+        document.getElementById(`${id.replace('callout-', 'co-')}-sub`).textContent = subTxt;
+      };
+      placeCallout('callout-u1', new THREE.Vector3(-18.1, 3.65, 5.5), true, state.u1, `q = ${Q_m3s.toFixed(2)} m³/s`);
+      placeCallout('callout-u2', new THREE.Vector3(6.0, 4.35, -1.85), true, state.u2, `Qₕ = ${P_kw} kW`);
+      placeCallout('callout-u3', new THREE.Vector3(-2.8, 3.35, 2.4), state.showMisting, state.u3, `${Mist_lh} L/h`);
     }
 
     // Eventos de los Sliders y Botones
