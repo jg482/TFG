@@ -94,12 +94,19 @@ window.addEventListener("DOMContentLoaded", function () {
     return { yMin: yMin, yMax: yMax <= yMin ? yMin + step : yMax, yStep: step };
   }
 
-  // 1. DIBUJO DE GRÁFICAS EN CANVAS
+  // 1. DIBUJO DE GRÁFICAS EN CANVAS (ALTA NITIDEZ RETINA / HiDPI)
   function drawChart(cfg) {
     if (cfg.onlyLatent && !hasLatent()) { return; }
     var canvas = $(cfg.canvasId), wrap = canvas.parentElement;
-    if (wrap.clientWidth > 50 && wrap.clientHeight > 50) { canvas.width = wrap.clientWidth; canvas.height = wrap.clientHeight; }
-    var ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height, m = getMetrics(W, H);
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var W = wrap.clientWidth > 50 ? wrap.clientWidth : (canvas.clientWidth || 900);
+    var H = wrap.clientHeight > 50 ? wrap.clientHeight : (canvas.clientHeight || 220);
+    var targetW = Math.round(W * dpr), targetH = Math.round(H * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) { canvas.width = targetW; canvas.height = targetH; }
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    var m = getMetrics(W, H);
     var pW = W - m.L - m.R, pH = H - m.T - m.B, b = getBoundsY(cfg), span = Math.max(1, viewEnd - viewStart);
     var toX = function (t) { return m.L + ((t - viewStart) / span) * pW; };
     var toY = function (v) { return m.T + pH * (1 - (v - b.yMin) / (b.yMax - b.yMin)); };
@@ -456,8 +463,8 @@ window.addEventListener("DOMContentLoaded", function () {
   }
 
   function mouseToT(c, clientX) {
-    var r = c.getBoundingClientRect(), m = getMetrics(c.width, c.height);
-    return Math.round(viewStart + clamp(((clientX - r.left) * (c.width / r.width) - m.L) / (c.width - m.L - m.R), 0, 1) * (viewEnd - viewStart));
+    var r = c.getBoundingClientRect(), m = getMetrics(r.width, r.height);
+    return Math.round(viewStart + clamp((clientX - r.left - m.L) / (r.width - m.L - m.R), 0, 1) * (viewEnd - viewStart));
   }
 
   function zoom(factor, center) {
@@ -552,17 +559,40 @@ window.addEventListener("DOMContentLoaded", function () {
   $("btnCloseAllCharts").addEventListener("click", function () { ["boxTemp", "boxCO2", "boxLatent", "boxControl", "boxEnergy"].forEach(function (id) { setChartBoxOpen(id, false); }); });
 
   var dragBox = null, dxBox = 0, dyBox = 0;
+  function startDrag(box, clientX, clientY) {
+    dragBox = box; box.style.zIndex = ++topZ;
+    var r = box.getBoundingClientRect(); dxBox = clientX - r.left; dyBox = clientY - r.top;
+  }
+  function moveDrag(clientX, clientY) {
+    if (!dragBox) { return; }
+    dragBox.dataset.moved = "1";
+    var minVisX = Math.min(180, dragBox.offsetWidth || 180);
+    dragBox.style.left = clamp(clientX - dxBox, -(dragBox.offsetWidth - minVisX), window.innerWidth - minVisX) + "px";
+    dragBox.style.top = clamp(clientY - dyBox, 0, window.innerHeight - 60) + "px";
+  }
   $$(".floating-chart").forEach(function (box) {
     box.addEventListener("mousedown", function () { box.style.zIndex = ++topZ; });
+    box.addEventListener("touchstart", function () { box.style.zIndex = ++topZ; }, { passive: true });
     var h = box.querySelector(".drag-handle");
-    if (h) { h.addEventListener("mousedown", function (e) { if (!e.target.closest("button")) { dragBox = box; var r = box.getBoundingClientRect(); dxBox = e.clientX - r.left; dyBox = e.clientY - r.top; } }); }
+    if (h) {
+      h.addEventListener("mousedown", function (e) {
+        if (!e.target.closest("button, input")) { startDrag(box, e.clientX, e.clientY); }
+      });
+      h.addEventListener("touchstart", function (e) {
+        if (e.touches.length === 1 && !e.target.closest("button, input")) {
+          startDrag(box, e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+    }
   });
-  window.addEventListener("mousemove", function (e) {
-    if (!dragBox) { return; } dragBox.dataset.moved = "1";
-    dragBox.style.left = clamp(e.clientX - dxBox, 0, window.innerWidth - 180) + "px";
-    dragBox.style.top = clamp(e.clientY - dyBox, 0, window.innerHeight - 60) + "px";
-  });
+  window.addEventListener("mousemove", function (e) { moveDrag(e.clientX, e.clientY); });
+  window.addEventListener("touchmove", function (e) {
+    if (!dragBox || e.touches.length !== 1) { return; }
+    e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
   window.addEventListener("mouseup", function () { dragBox = null; });
+  window.addEventListener("touchend", function () { dragBox = null; });
+  window.addEventListener("touchcancel", function () { dragBox = null; });
 
   // Selector de escenarios, ayuda (?) y controles del visor 3D
   var cSel = $("customScenario"), mnuS = $("menuScenario");

@@ -594,6 +594,7 @@ body {
 .drag-handle {
   cursor: move;                              /* Muestra el cursor de mover al pasar por el título */
   user-select: none;                         /* Evita que se seleccione texto azul al arrastrar */
+  touch-action: none;                        /* Permite arrastrar suavemente con el dedo en móvil */
 }
 
 .chart-header-right {
@@ -1402,12 +1403,11 @@ body {
     height: 330px;
   }
 
-  /* Ventanas flotantes (gráficas y coste) adaptadas al ancho del móvil */
+  /* Ventanas flotantes (gráficas y coste) adaptadas al ancho del móvil y arrastrables */
   .floating-chart {
     width: calc(100vw - 16px) !important;
     min-width: 0;
     max-width: calc(100vw - 16px);
-    left: 8px !important;
     height: 270px;
     min-height: 220px;
     max-height: 82vh;
