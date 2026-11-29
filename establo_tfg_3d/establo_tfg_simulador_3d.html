@@ -1708,26 +1708,45 @@
       }
     }
 
-    // Flujo laminar de aire interior (partículas de corriente Este -> Oeste proporcionales a u1)
-    const airCount = 420;
-    const airGeo = new THREE.BufferGeometry();
-    const airPos = new Float32Array(airCount * 3);
-    for (let i = 0; i < airCount; i++) {
-      airPos[i * 3]     = (Math.random() - 0.5) * 34.5;
-      airPos[i * 3 + 1] = 0.7 + Math.random() * 2.8;
-      airPos[i * 3 + 2] = (Math.random() - 0.5) * 18.0;
-    }
-    airGeo.setAttribute('position', new THREE.BufferAttribute(airPos, 3));
-    const airMat = new THREE.PointsMaterial({
-      color: CONFIG.colors.airParticles,
-      size: 0.18,
+    // Estela suave de aire saliendo SOLO por el exterior de los 2 extractores axiales (interior 100% limpio)
+    const exhaustPlumeGroup = new THREE.Group();
+    actuatorsGroup.add(exhaustPlumeGroup);
+    const exhaustStreaks = [];
+    const plumeStreakMat = new THREE.MeshBasicMaterial({
+      color: 0xbae6fd,
       transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
+      opacity: 0.0,
       depthWrite: false
     });
-    const airParticles = new THREE.Points(airGeo, airMat);
-    actuatorsGroup.add(airParticles);
+    const plumeConeMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const streakGeo = new THREE.CylinderGeometry(0.012, 0.022, 1.05, 6);
+    streakGeo.rotateZ(Math.PI / 2);
+    const plumeConeGeo = new THREE.CylinderGeometry(1.18, 0.68, 4.6, 20, 1, true);
+    plumeConeGeo.rotateZ(Math.PI / 2);
+
+    const fanMouthX = -BARN.L / 2 - 0.35;
+    for (const fz of [-5.5, 5.5]) {
+      // Halo cónico muy sutil a la salida del extractor
+      const cone = new THREE.Mesh(plumeConeGeo, plumeConeMat);
+      cone.position.set(fanMouthX - 2.35, 2.38, fz);
+      exhaustPlumeGroup.add(cone);
+
+      // 20 estelas finas en espiral suave saliendo hacia el exterior (-X)
+      for (let i = 0; i < 20; i++) {
+        const mesh = new THREE.Mesh(streakGeo, plumeStreakMat);
+        const angle = (i / 20) * Math.PI * 2;
+        const r0 = 0.18 + (i % 4) * 0.14;
+        const prog = Math.random(); // Progreso inicial [0..1] a lo largo del chorro exterior
+        exhaustPlumeGroup.add(mesh);
+        exhaustStreaks.push({ mesh, fz, angle, r0, prog });
+      }
+    }
 
     // --- ACTUADOR u2: Calefactor Auxiliar (Aerotermos suspendidos hasta 50 kW) ---
     const heaterLights = [];
@@ -2240,17 +2259,22 @@
         slat.rotation.z = exhaustAngle;
       }
 
-      // Flujo laminar de aire interior proporcional a u1 (parado e invisible a u1 = 0%)
-      airMat.opacity = u1Norm * 0.68;
-      airMat.size = 0.12 + u1Norm * 0.12;
-      const airSpeed = u1Norm * CONFIG.u1MaxAirSpeed;
-      if (airSpeed > 0.001) {
-        const aArr = airGeo.attributes.position.array;
-        for (let i = 0; i < airCount; i++) {
-          aArr[i * 3] -= airSpeed * dt;
-          if (aArr[i * 3] < -17.6) aArr[i * 3] = 17.6;
+      // Estela suave exterior a la salida de los 2 extractores (invisible a u1 = 0%)
+      exhaustPlumeGroup.visible = u1Norm > 0.005;
+      if (u1Norm > 0.005) {
+        plumeStreakMat.opacity = 0.14 + u1Norm * 0.42;
+        plumeConeMat.opacity = 0.03 + u1Norm * 0.09;
+        const plumeLen = 2.6 + u1Norm * 3.4;
+        const speedNorm = (0.35 + u1Norm * 1.45) * dt;
+        for (const s of exhaustStreaks) {
+          s.prog = (s.prog + speedNorm) % 1.0;
+          const dist = s.prog * plumeLen;
+          const spread = s.r0 * (1.0 + s.prog * 0.95);
+          const ang = s.angle + s.prog * 1.1;
+          s.mesh.position.set(fanMouthX - 0.35 - dist, 2.38 + Math.sin(ang) * spread, s.fz + Math.cos(ang) * spread);
+          const lenScale = (0.55 + u1Norm * 0.75) * Math.sin(s.prog * Math.PI);
+          s.mesh.scale.set(Math.max(0.08, lenScale), 1.0, 1.0);
         }
-        airGeo.attributes.position.needsUpdate = true;
       }
 
       // 3. Animación Actuador u2 (Emisión térmica cálida en resistencias de aerotermos 50 kW)

@@ -20,6 +20,20 @@
 
   <!-- PUEDES EDITAR: Título que aparece en la pestaña superior del navegador -->
   <title>Simulador Climático de Establo — Modelos Skogestad y CIGR</title>
+  <meta name="description" content="Simulador web interactivo y gemelo digital 3D para el control climático de un establo lechero: comparativa entre el modelo de Skogestad (ARC) y el modelo CIGR acoplado con calor latente, THI y coste energético." />
+
+  <!-- Metadatos Open Graph y Twitter Card para vista previa al compartir el enlace -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:url" content="https://jg482.github.io/TFG/" />
+  <meta property="og:title" content="Control Climático de Establo Lechero — Simulador 3D (Skogestad vs. CIGR)" />
+  <meta property="og:description" content="Gemelo digital 3D y simulador interactivo de control regulatorio avanzado (ARC) para climatización de establo lechero con ventilación u₁, calefacción u₂, nebulización u₃ y análisis energético." />
+  <meta property="og:image" content="https://jg482.github.io/TFG/preview.jpg" />
+  <meta property="og:image:alt" content="Vista previa del Simulador Climático de Establo Lechero en 3D" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Control Climático de Establo Lechero — Simulador 3D (Skogestad vs. CIGR)" />
+  <meta name="twitter:description" content="Gemelo digital 3D y simulador interactivo de control ARC (u₁, u₂, u₃) con comparativa energética y psicrometría CIGR." />
+  <meta name="twitter:image" content="https://jg482.github.io/TFG/preview.jpg" />
 
   <!-- Cargamos las fuentes tipográficas habituales de artículos de control en LaTeX (STIX Two Text / Latin Modern e IBM Plex Mono) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -27,7 +41,7 @@
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
 
   <!-- Conecta este archivo HTML con nuestra hoja de diseño visual (styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
 
@@ -125,6 +139,12 @@
       <div class="control-item">
         <span class="control-label">Análisis económico</span>
         <button type="button" class="btn-chart-toggle" data-box="boxEnergy">Coste Energético (€)</button>
+      </div>
+
+      <!-- CONTROL 5: Botón flotante del Esquema de Control ARC (TikZ / LaTeX interactivo) -->
+      <div class="control-item">
+        <span class="control-label">Arquitectura ARC</span>
+        <button type="button" class="btn-chart-toggle" data-box="boxDiagram">Esquema de Control</button>
       </div>
 
       <!-- CONTROL 5: Editor avanzado de Escalones Manuales (aparece al elegir "Escalones Manuales") -->
@@ -259,7 +279,7 @@
       <div class="barn3d-frame-wrap">
         <iframe
           id="iframeBarn3D"
-          src="establo_tfg_3d/establo_tfg_simulador_3d.html?embed=1&cam=overview&roof=open&misting=0&v=2"
+          src="establo_tfg_3d/establo_tfg_simulador_3d.html?embed=1&cam=overview&roof=open&misting=0&v=4"
           title="Gemelo Digital 3D del Establo Lechero"
           allowfullscreen
         ></iframe>
@@ -422,6 +442,29 @@
         </div>
       </article>
 
+      <!-- VENTANA FLOTANTE 6: Esquema de Control ARC (Estilo LaTeX / TikZ interactivo) -->
+      <article class="chart-box floating-chart floating-diagram hidden" id="boxDiagram" style="top: 150px; left: 90px;">
+        <header class="chart-header drag-handle" title="Arrastra desde aquí para mover la ventana">
+          <h2 id="titleDiagram">Esquema de Control ARC — Modelo Skogestad</h2>
+          <div class="chart-header-right">
+            <div class="diagram-tabs" role="tablist" aria-label="Seleccionar esquema del modelo">
+              <button type="button" class="btn-diag-tab active" data-diag="skogestad">Skogestad</button>
+              <button type="button" class="btn-diag-tab" data-diag="latent">CIGR</button>
+            </div>
+            <button type="button" class="btn-box-close" data-close="boxDiagram" aria-label="Cerrar esquema de control">×</button>
+          </div>
+        </header>
+        <div class="diagram-body">
+          <div class="diagram-stage">
+            <svg id="arcDiagramSvg" viewBox="0 0 920 460" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Diagrama de bloques de control regulatorio avanzado"></svg>
+          </div>
+          <div class="diagram-inspector" id="diagramInspector">
+            <span class="diag-ins-tag" id="diagInsTag">ARC</span>
+            <span class="diag-ins-text" id="diagInsText">Pasa el ratón o pulsa sobre cualquier bloque para ver su consigna, parámetros PI y estado en vivo. La ruta activa se resalta en azul.</span>
+          </div>
+        </div>
+      </article>
+
     </section>
   </main>
 
@@ -492,6 +535,6 @@
        Orden obligatorio: primero brain.js (ecuaciones) y segundo app.js (gráficas).
   -->
   <script src="brain.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
