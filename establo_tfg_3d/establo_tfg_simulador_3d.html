@@ -349,6 +349,28 @@
     .co-u3 .co-val { color: var(--accent-u3); }
     .co-u3 .co-bar > i { background: var(--accent-u3); }
 
+    /* Indicador flotante del ciclo termico Dia / Noche en la esquina del visor 3D */
+    .daynight-pill {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 8;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(13, 18, 26, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 11.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
     /* Oculta el HUD interno al instante en modo embebido (evita destello al cargar Three.js) */
     html.is-embed .hud-header,
     html.is-embed .telemetry-bar,
@@ -399,6 +421,11 @@
     <div class="co-head"><span>u₃ Nebulización</span><span id="co-u3-val" class="co-val">0.0%</span></div>
     <div class="co-bar"><i id="co-u3-bar" style="width:0%"></i></div>
     <div id="co-u3-sub" class="co-sub">0 L/h</div>
+  </div>
+
+  <div id="daynight-pill" class="daynight-pill">
+    <span id="dn-icon">🌙</span>
+    <span id="dn-label">Noche fría · 0.0 °C</span>
   </div>
 
   <!-- Header -->
@@ -637,6 +664,7 @@
         CO2_int: 890,     // Concentración interior de CO2 (ppm)
         THI: 63.1,        // Temperature-Humidity Index (vacuno lechero)
         autoControl: false,
+        externalDriven: !CONFIG.showHUD,
         showMisting: CONFIG.initialMisting,
         roofMode: CONFIG.initialRoofMode
       };
@@ -1883,11 +1911,128 @@
         makeBox(1.02, 0.03, 0.22, ledMat, lx, 3.77, lz, barnGroup, false, false);
       }
     }
+    const interiorLedLights = [];
     for (const lx of [-11.0, 0.0, 11.0]) {
       for (const lz of [-3.2, 3.2]) {
         const pLed = new THREE.PointLight(0xfff7ed, 0.65, 16.0, 1.3);
         pLed.position.set(lx, 3.55, lz);
         scene.add(pLed);
+        interiorLedLights.push(pLed);
+      }
+    }
+
+    // Boveda estrellada sutil para las noches frias + ciclo solar/lunar dinamico segun T_ext
+    const starCount = 320;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const r = 115 + Math.random() * 45;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = 0.08 + Math.random() * (Math.PI * 0.42);
+      starPos[i * 3]     = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xe2e8f0,
+      size: 0.55,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      fog: false
+    });
+    const starField = new THREE.Points(starGeo, starMat);
+    scene.add(starField);
+
+    const dnColors = {
+      skyNight:    new THREE.Color(0x070d19),
+      skyTwilight: new THREE.Color(0x3f648e),
+      skyDay:      new THREE.Color(0x7cc4f5),
+      gndNight:    new THREE.Color(0x1c241f),
+      gndTwilight: new THREE.Color(0x364536),
+      gndDay:      new THREE.Color(0x4f6b46),
+      sunNight:    new THREE.Color(0x7dd3fc),
+      sunTwilight: new THREE.Color(0xffbd7a),
+      sunDay:      new THREE.Color(0xfff9eb),
+      hemiNight:   new THREE.Color(0x1e293b),
+      hemiDay:     new THREE.Color(0xe0f2fe),
+      workSky:     new THREE.Color(),
+      workGnd:     new THREE.Color(),
+      workSun:     new THREE.Color(),
+      workHemi:    new THREE.Color(),
+    };
+    let smoothDayFactor = null;
+    const dnIconEl = document.getElementById('dn-icon');
+    const dnLabelEl = document.getElementById('dn-label');
+
+    function updateDayNightCycle(dt) {
+      // Temperaturas bajas (-4 C o menos) -> Noche cerrada (0.0); altas (+22 C o mas) -> Pleno dia soleado (1.0)
+      const target = THREE.MathUtils.smoothstep(state.T_ext, -4.0, 22.0);
+      if (smoothDayFactor === null) smoothDayFactor = target;
+      else smoothDayFactor += (target - smoothDayFactor) * Math.min(1.0, dt * 4.5);
+      const f = smoothDayFactor;
+
+      if (f < 0.45) {
+        const k = f / 0.45;
+        dnColors.workSky.copy(dnColors.skyNight).lerp(dnColors.skyTwilight, k);
+        dnColors.workGnd.copy(dnColors.gndNight).lerp(dnColors.gndTwilight, k);
+        dnColors.workSun.copy(dnColors.sunNight).lerp(dnColors.sunTwilight, k);
+      } else {
+        const k = (f - 0.45) / 0.55;
+        dnColors.workSky.copy(dnColors.skyTwilight).lerp(dnColors.skyDay, k);
+        dnColors.workGnd.copy(dnColors.gndTwilight).lerp(dnColors.gndDay, k);
+        dnColors.workSun.copy(dnColors.sunTwilight).lerp(dnColors.sunDay, k);
+      }
+      dnColors.workHemi.copy(dnColors.hemiNight).lerp(dnColors.hemiDay, f);
+
+      scene.background.copy(dnColors.workSky);
+      scene.fog.color.copy(dnColors.workSky);
+      scene.fog.density = THREE.MathUtils.lerp(0.0046, 0.0022, f);
+      extGround.material.color.copy(dnColors.workGnd);
+
+      // Elevacion solar/lunar y sombras
+      const elev = THREE.MathUtils.lerp(0.28, 1.18, f);
+      const azim = THREE.MathUtils.lerp(-2.35, -0.75, f);
+      const dist = 48.0;
+      sunLight.position.set(
+        Math.cos(elev) * Math.cos(azim) * dist,
+        Math.sin(elev) * dist,
+        Math.cos(elev) * Math.sin(azim) * dist
+      );
+      sunLight.color.copy(dnColors.workSun);
+      sunLight.intensity = THREE.MathUtils.lerp(0.28, 2.35, f);
+
+      hemiLight.color.copy(dnColors.workHemi);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.32, 1.05, f);
+      fillLight.intensity = THREE.MathUtils.lerp(0.14, 0.52, f);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.26, 0.78, f);
+      renderer.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.18, f);
+
+      // Luminarias LED interiores: encendidas de noche/frio, atenuadas en pleno dia soleado
+      const nightness = 1.0 - f;
+      ledMat.emissiveIntensity = THREE.MathUtils.lerp(0.55, 3.35, nightness);
+      const ledPower = THREE.MathUtils.lerp(0.15, 1.22, nightness);
+      for (const pl of interiorLedLights) {
+        pl.intensity = ledPower;
+      }
+
+      // Estrellas visibles solo en noche fria
+      starMat.opacity = Math.max(0, (0.42 - f) / 0.42) * 0.85;
+      starField.visible = starMat.opacity > 0.01;
+
+      if (dnIconEl && dnLabelEl) {
+        const tStr = `${state.T_ext >= 0 ? '+' : ''}${state.T_ext.toFixed(1)} °C`;
+        if (f < 0.28) {
+          dnIconEl.textContent = '🌙';
+          dnLabelEl.textContent = `Noche fría · ${tStr}`;
+        } else if (f < 0.68) {
+          dnIconEl.textContent = '🌅';
+          dnLabelEl.textContent = `Templado · ${tStr}`;
+        } else {
+          dnIconEl.textContent = '☀️';
+          dnLabelEl.textContent = `Día cálido · ${tStr}`;
+        }
       }
     }
 
@@ -2166,6 +2311,7 @@
       BARN,
       state,
       setEstado(nuevoEstado = {}) {
+        state.externalDriven = true;
         if (typeof nuevoEstado.u1 === 'number') {
           state.u1 = THREE.MathUtils.clamp(nuevoEstado.u1, 0, 100);
           document.getElementById('slider-u1').value = state.u1;
@@ -2239,8 +2385,13 @@
       const dt = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
 
-      // 1. Paso del modelo termodinámico DIN 18910 / ASABE EP460
-      stepThermodynamicModel(dt);
+      // 1. Paso del modelo termodinámico interno solo si no recibe telemetría externa de brain.js
+      if (!state.externalDriven) {
+        stepThermodynamicModel(dt);
+      }
+
+      // 1b. Ciclo dinámico Día / Noche según Temperatura Exterior T_ext
+      updateDayNightCycle(dt);
 
       // 2. Animación Actuador u1 (a u1 = 0% las aspas están 100% paradas: 0.0 rad/s; escalado evidente hasta u1 = 100%)
       const u1Norm = THREE.MathUtils.clamp(state.u1 / 100.0, 0.0, 1.0);

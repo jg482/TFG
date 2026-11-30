@@ -1,4 +1,4 @@
-// brain.js - Motor de simulacion del establo (Skogestad y CIGR 2002)
+// brain.js - Motor de simulacion en tiempo real y por lotes del establo (Skogestad y CIGR 2002)
 "use strict";
 
 var PARAMS = {
@@ -46,10 +46,11 @@ var T_UTOPICO_96H = iniciarDesdeCero(T_MIN_AZUL_96H.map(function (t) { return Ma
 var T_VERANO_96H = [].concat(T_VERANO_24H, T_VERANO_24H, T_VERANO_24H, T_VERANO_24H);
 
 var CLIMA_PRESETS = {
-  skogestad:        { hrExt: 83.7 },
-  invierno:         { hrExt: 83.7, series: T_INVIERNO_96H },
-  invierno_utopico: { hrExt: 83.7, series: T_UTOPICO_96H },
-  verano_tipico:    { hrExt: 47.0, series: T_VERANO_96H },
+  skogestad:        { hrExt: 83.7, durationSec: 74000 },
+  invierno:         { hrExt: 83.7, series: T_INVIERNO_96H, durationSec: 345600 },
+  invierno_utopico: { hrExt: 83.7, series: T_UTOPICO_96H, durationSec: 345600 },
+  verano_tipico:    { hrExt: 47.0, series: T_VERANO_96H, durationSec: 345600 },
+  manual:           { hrExt: 65.0, durationSec: 0 },
 };
 
 // Psicrometria (kPa) y metabolismo CIGR
@@ -91,25 +92,23 @@ function metabolismoCIGR(T, THI, thiUmb) {
   return { leche: leche, hpu: hpu, Phi_tot: Phi_tot, Phi_s: Phi_s, Phi_lat: Phi_tot - Phi_s, h_fg: (2501 - 2.361 * T) * 1000 };
 }
 
+function hrExteriorPorTout(Tout, escenario) {
+  if (escenario && CLIMA_PRESETS[escenario] && escenario !== "manual") {
+    return CLIMA_PRESETS[escenario].hrExt;
+  }
+  // En modo manual adapta HR exterior de forma realista con Tout (frio humedo ~82%, calor seco ~42%)
+  return limitar(80 - 1.15 * Math.max(0, Tout), 35, 88);
+}
+
 // Temperatura exterior Tout(t)
-function obtenerTout(t, escenario, manualSteps, manualMode) {
+function obtenerTout(t, escenario, manualTout) {
+  if (escenario === "manual") {
+    return typeof manualTout === "number" ? manualTout : 0;
+  }
   if (escenario === "skogestad") {
     return t < 2000 ? 0 : SKOGESTAD_STEPS[Math.min(17, Math.floor((t - 2000) / 4000))];
   }
   var tH = t / 3600;
-  if (escenario === "manual" && manualSteps && manualSteps.length) {
-    if (tH <= manualSteps[0].tH) { return manualSteps[0].T; }
-    for (var i = 0; i < manualSteps.length - 1; i++) {
-      if (tH < manualSteps[i + 1].tH) {
-        if (manualMode === "ramp") {
-          var f = (tH - manualSteps[i].tH) / Math.max(1e-6, manualSteps[i + 1].tH - manualSteps[i].tH);
-          return manualSteps[i].T + f * (manualSteps[i + 1].T - manualSteps[i].T);
-        }
-        return manualSteps[i].T;
-      }
-    }
-    return manualSteps[manualSteps.length - 1].T;
-  }
   var s = (CLIMA_PRESETS[escenario] || CLIMA_PRESETS.invierno).series;
   if (tH <= 0) { return s[0]; }
   if (tH >= s.length - 1) { return s[s.length - 1]; }
@@ -200,7 +199,8 @@ function pasoFisico(est, u, Tout, wExt, Ncows, UA, QhmaxW, dt, conLat, avanzar) 
       est.c = Math.max(0, est.c + dt * (Ncows * PARAMS.Gco2Nom * 1e6 + q * (PARAMS.cout - est.c)) / PARAMS.V);
       est.T += dt * ((Ncows * 1000 + Qh) / cap - (q / PARAMS.V + UA / cap) * (est.T - Tout));
     }
-    return { Phi_tot: 1000, Phi_s: 1000, q: q, Qh: Qh };
+    var rhRef = 60.0;
+    return { Phi_tot: 1000, Phi_s: 1000, q: q, Qh: Qh, RH: rhRef, THI: calcularTHI(est.T, rhRef) };
   }
   var pInt = psicrometriaDesdeW(est.T, est.w);
   var THI = calcularTHI(est.T, pInt.HR);
@@ -218,86 +218,124 @@ function pasoFisico(est, u, Tout, wExt, Ncows, UA, QhmaxW, dt, conLat, avanzar) 
   };
 }
 
-// Simulacion completa
-function runSimulation(cfg) {
+// ============================================================================
+// MOTOR DE SIMULACION PASO A PASO EN TIEMPO REAL (reactivo a sliders en vivo)
+// ============================================================================
+function createRealtimeSimulator(cfg) {
   cfg = cfg || {};
   var modelType = cfg.modelType || "skogestad";
   var scenario = cfg.scenario || "skogestad";
   var conLat = modelType === "latent";
-  var Ncows = cfg.Ncows || PARAMS.Ncows;
+  var kAct = typeof cfg.kAct === "number" ? cfg.kAct : 1.0;
+  var baseCows = cfg.Ncows || PARAMS.Ncows;
   var UA = cfg.UA || PARAMS.UA;
   var QhmaxKw = cfg.QhmaxKw || PARAMS.QhmaxKw;
   var QhmaxW = QhmaxKw * 1000;
   var tarifa = cfg.tarifaEurKwh || PARAMS.tarifaEurKwh;
-  var durSec = scenario === "skogestad" ? 74000 : (scenario === "manual" ? (cfg.durationHours || 24) * 3600 : 345600);
-  var dt = (!conLat && durSec <= 80000) ? 0.5 : 1.0;
-  var outDt = durSec <= 90000 ? 20 : 60;
+  var manualTout = typeof cfg.manualTout === "number" ? cfg.manualTout : 0.0;
+
+  var preset = CLIMA_PRESETS[scenario] || CLIMA_PRESETS.skogestad;
+  var maxDurSec = scenario === "manual" ? 0 : preset.durationSec;
+  var dt = 1.0;
   var dtH = dt / 3600;
+  var sampleEvery = 15; // guarda muestra historica cada 15 s simulados + cabeza en vivo
 
-  var manualSteps = Array.isArray(cfg.manualSteps) && cfg.manualSteps.length
-    ? cfg.manualSteps.map(function (s) { return { tH: Number(s.tH) || 0, T: Number(s.T) || 0 }; }).sort(function (a, b) { return a.tH - b.tH; })
-    : null;
-  var manualMode = cfg.manualMode || "step";
+  var Tout0 = obtenerTout(0, scenario, manualTout);
+  var hrExt0 = hrExteriorPorTout(Tout0, scenario);
+  var Ncows0 = baseCows * kAct;
 
-  var Tout0 = obtenerTout(0, scenario, manualSteps, manualMode);
-  var preset = CLIMA_PRESETS[scenario];
-  var hrExt = conLat ? (preset ? preset.hrExt : (cfg.hrExt || 83.7)) : 0;
-
-  var est = estadoInicial(conLat, Ncows, UA, Tout0, conLat ? psicrometriaDesdeHR(Tout0, hrExt).w : 0);
+  var est = estadoInicial(conLat, Ncows0, UA, Tout0, conLat ? psicrometriaDesdeHR(Tout0, hrExt0).w : 0);
   var estStd = conLat ? { c: est.c, T: est.T, w: est.w } : { c: est.c, T: est.T };
   var pis = crearControladores(conLat);
   var stdCtrl = { xI_cal: 10, xI_neb: 0 };
 
-  var nRet = dt === 0.5 ? 2 : 1;
-  var colaC = Array(nRet).fill(est.c);
-  var colaT = Array(nRet).fill(est.T);
-  var colaTStd = Array(nRet).fill(estStd.T);
-  var colaRH = conLat ? Array(nRet).fill(psicrometriaDesdeW(est.T, est.w).HR) : null;
+  var colaC = [est.c];
+  var colaT = [est.T];
+  var colaTStd = [estStd.T];
+  var colaRH = conLat ? [psicrometriaDesdeW(est.T, est.w).HR] : null;
+
+  var eArc = [0, 0, 0], eStd = [0, 0, 0];
+  var curStep = 0;
+  var remSec = 0;
+  var hasLiveHead = false;
 
   var out = {
-    modelType: modelType, scenario: scenario, durationSec: durSec, PATM_kPa: PATM,
-    t: [], Tout: [], T: [], CO2: [], Phi_tot: [], Phi_s: [], q: [], Qh: [],
+    modelType: modelType, scenario: scenario, durationSec: maxDurSec || 3600, maxDurationSec: maxDurSec, PATM_kPa: PATM,
+    t: [], Tout: [], T: [], CO2: [], RH: [], THI: [], Phi_tot: [], Phi_s: [], q: [], Qh: [],
     u1: [], u2: [], activeLoop: [], vPI: [],
     P_arc_kW: [], P_std_kW: [], E_arc_kWh: [], E_std_kWh: [], coste_arc_eur: [], coste_std_eur: [],
+    energia: null,
   };
   if (conLat) {
-    ["RH", "THI", "milk", "w_gkg", "HR_ext", "P_sat_ext", "Pv_ext", "w_ext", "w_ext_gkg",
+    ["milk", "w_gkg", "HR_ext", "P_sat_ext", "Pv_ext", "w_ext", "w_ext_gkg",
      "P_sat_int", "Pv_int", "w_int", "hpu", "Phi_lat", "h_fg_kJkg", "m_neb", "u3"].forEach(function (k) { out[k] = []; });
   }
 
-  var eArc = [0, 0, 0], eStd = [0, 0, 0];
-  var nSteps = Math.round(durSec / dt), cada = Math.round(outDt / dt);
+  function updateEnergiaSummary() {
+    var totArc = eArc[0] + eArc[1] + eArc[2], totStd = eStd[0] + eStd[1] + eStd[2], ah = totStd - totArc;
+    out.energia = {
+      tarifaEurKwh: tarifa,
+      arc_kWh: totArc, arc_eur: totArc * tarifa, arc_vent_kWh: eArc[0], arc_cal_kWh: eArc[1], arc_neb_kWh: eArc[2],
+      std_kWh: totStd, std_eur: totStd * tarifa, std_vent_kWh: eStd[0], std_cal_kWh: eStd[1], std_neb_kWh: eStd[2],
+      ahorro_kWh: ah, ahorro_eur: ah * tarifa, ahorro_pct: totStd > 1e-6 ? (ah / totStd) * 100 : 0,
+    };
+  }
 
-  for (var step = 0; step <= nSteps; step++) {
-    var t = step * dt, fin = step === nSteps;
-    var Tout = obtenerTout(t, scenario, manualSteps, manualMode);
+  function writeSnapshot(isCommitted) {
+    var t = curStep * dt;
+    var Tout = obtenerTout(t, scenario, manualTout);
+    var hrExt = hrExteriorPorTout(Tout, scenario);
     var pExt = conLat ? psicrometriaDesdeHR(Tout, hrExt) : null;
-    var ctrl = pasoControlARC(pis, colaC[0], colaT[0], conLat ? colaRH[0] : 0, conLat, dt, !fin);
-    var cStd = pasoControlEstandar(stdCtrl, colaTStd[0], conLat, dt, !fin);
+    var Ncows = baseCows * kAct;
+
+    var ctrl = pasoControlARC(pis, colaC[0], colaT[0], conLat ? colaRH[0] : 60, conLat, dt, false);
+    var cStd = pasoControlEstandar(stdCtrl, colaTStd[0], conLat, dt, false);
+    var pA = [PARAMS.P_ventMaxKw * Math.pow(ctrl.u1 / 100, 3), (ctrl.u2 / 100) * QhmaxKw, conLat ? (ctrl.u3 / 100) * PARAMS.P_nebMaxKw : 0];
+    var pS = [PARAMS.P_ventMaxKw * (cStd.u1 / 100), (cStd.u2 / 100) * QhmaxKw, conLat ? (cStd.u3 / 100) * PARAMS.P_nebMaxKw : 0];
+    var d = pasoFisico(est, ctrl, Tout, conLat ? pExt.w : 0, Ncows, UA, QhmaxW, dt, conLat, false);
+    var ea = eArc[0] + eArc[1] + eArc[2], es = eStd[0] + eStd[1] + eStd[2];
+
+    var idx = hasLiveHead ? out.t.length - 1 : out.t.length;
+    out.t[idx] = t; out.Tout[idx] = Tout; out.T[idx] = est.T; out.CO2[idx] = est.c;
+    out.RH[idx] = d.RH; out.THI[idx] = d.THI;
+    out.Phi_tot[idx] = d.Phi_tot; out.Phi_s[idx] = d.Phi_s; out.q[idx] = d.q; out.Qh[idx] = d.Qh;
+    out.u1[idx] = ctrl.u1; out.u2[idx] = ctrl.u2; out.activeLoop[idx] = ctrl.lazo; out.vPI[idx] = ctrl.v;
+    out.P_arc_kW[idx] = pA[0] + pA[1] + pA[2]; out.P_std_kW[idx] = pS[0] + pS[1] + pS[2];
+    out.E_arc_kWh[idx] = ea; out.E_std_kWh[idx] = es;
+    out.coste_arc_eur[idx] = ea * tarifa; out.coste_std_eur[idx] = es * tarifa;
+
+    if (conLat) {
+      out.milk[idx] = d.leche; out.w_gkg[idx] = d.w_gkg;
+      out.HR_ext[idx] = pExt.HR; out.P_sat_ext[idx] = pExt.P_sat; out.Pv_ext[idx] = pExt.Pv;
+      out.w_ext[idx] = pExt.w; out.w_ext_gkg[idx] = pExt.w_gkg;
+      out.P_sat_int[idx] = d.P_sat_int; out.Pv_int[idx] = d.Pv_int; out.w_int[idx] = d.w_int;
+      out.hpu[idx] = d.hpu; out.Phi_lat[idx] = d.Phi_lat; out.h_fg_kJkg[idx] = d.h_fg_kJkg;
+      out.m_neb[idx] = d.m_neb; out.u3[idx] = ctrl.u3;
+    }
+
+    hasLiveHead = !isCommitted;
+    out.durationSec = maxDurSec > 0 ? maxDurSec : Math.max(600, t);
+    updateEnergiaSummary();
+  }
+
+  // Punto inicial t = 0
+  writeSnapshot(true);
+
+  function advanceOneSecond() {
+    var t = curStep * dt;
+    if (maxDurSec > 0 && t >= maxDurSec) { return false; }
+    var Tout = obtenerTout(t, scenario, manualTout);
+    var hrExt = hrExteriorPorTout(Tout, scenario);
+    var pExt = conLat ? psicrometriaDesdeHR(Tout, hrExt) : null;
+    var Ncows = baseCows * kAct;
+
+    var ctrl = pasoControlARC(pis, colaC[0], colaT[0], conLat ? colaRH[0] : 60, conLat, dt, true);
+    var cStd = pasoControlEstandar(stdCtrl, colaTStd[0], conLat, dt, true);
 
     var pA = [PARAMS.P_ventMaxKw * Math.pow(ctrl.u1 / 100, 3), (ctrl.u2 / 100) * QhmaxKw, conLat ? (ctrl.u3 / 100) * PARAMS.P_nebMaxKw : 0];
     var pS = [PARAMS.P_ventMaxKw * (cStd.u1 / 100), (cStd.u2 / 100) * QhmaxKw, conLat ? (cStd.u3 / 100) * PARAMS.P_nebMaxKw : 0];
-
-    if (step % cada === 0) {
-      var d = pasoFisico(est, ctrl, Tout, conLat ? pExt.w : 0, Ncows, UA, QhmaxW, dt, conLat, false);
-      var ea = eArc[0] + eArc[1] + eArc[2], es = eStd[0] + eStd[1] + eStd[2];
-      out.t.push(t); out.Tout.push(Tout); out.T.push(est.T); out.CO2.push(est.c);
-      out.Phi_tot.push(d.Phi_tot); out.Phi_s.push(d.Phi_s); out.q.push(d.q); out.Qh.push(d.Qh);
-      out.u1.push(ctrl.u1); out.u2.push(ctrl.u2); out.activeLoop.push(ctrl.lazo); out.vPI.push(ctrl.v);
-      out.P_arc_kW.push(pA[0] + pA[1] + pA[2]); out.P_std_kW.push(pS[0] + pS[1] + pS[2]);
-      out.E_arc_kWh.push(ea); out.E_std_kWh.push(es); out.coste_arc_eur.push(ea * tarifa); out.coste_std_eur.push(es * tarifa);
-      if (conLat) {
-        out.RH.push(d.RH); out.THI.push(d.THI); out.milk.push(d.leche); out.w_gkg.push(d.w_gkg);
-        out.HR_ext.push(pExt.HR); out.P_sat_ext.push(pExt.P_sat); out.Pv_ext.push(pExt.Pv);
-        out.w_ext.push(pExt.w); out.w_ext_gkg.push(pExt.w_gkg);
-        out.P_sat_int.push(d.P_sat_int); out.Pv_int.push(d.Pv_int); out.w_int.push(d.w_int);
-        out.hpu.push(d.hpu); out.Phi_lat.push(d.Phi_lat); out.h_fg_kJkg.push(d.h_fg_kJkg);
-        out.m_neb.push(d.m_neb); out.u3.push(ctrl.u3);
-      }
-    }
-    if (fin) { break; }
-
     for (var j = 0; j < 3; j++) { eArc[j] += pA[j] * dtH; eStd[j] += pS[j] * dtH; }
+
     pasoFisico(est, ctrl, Tout, conLat ? pExt.w : 0, Ncows, UA, QhmaxW, dt, conLat, true);
     pasoFisico(estStd, cStd, Tout, conLat ? pExt.w : 0, Ncows, UA, QhmaxW, dt, conLat, true);
 
@@ -305,22 +343,76 @@ function runSimulation(cfg) {
     colaT.push(est.T); colaT.shift();
     colaTStd.push(estStd.T); colaTStd.shift();
     if (conLat) { colaRH.push(psicrometriaDesdeW(est.T, est.w).HR); colaRH.shift(); }
+
+    curStep += 1;
+    if (curStep % sampleEvery === 0 || (maxDurSec > 0 && curStep * dt >= maxDurSec)) {
+      writeSnapshot(true);
+    }
+    return true;
   }
 
-  var totArc = eArc[0] + eArc[1] + eArc[2], totStd = eStd[0] + eStd[1] + eStd[2], ah = totStd - totArc;
-  out.energia = {
-    tarifaEurKwh: tarifa,
-    arc_kWh: totArc, arc_eur: totArc * tarifa, arc_vent_kWh: eArc[0], arc_cal_kWh: eArc[1], arc_neb_kWh: eArc[2],
-    std_kWh: totStd, std_eur: totStd * tarifa, std_vent_kWh: eStd[0], std_cal_kWh: eStd[1], std_neb_kWh: eStd[2],
-    ahorro_kWh: ah, ahorro_eur: ah * tarifa, ahorro_pct: totStd > 1e-6 ? (ah / totStd) * 100 : 0,
+  return {
+    data: out,
+    getTimeSec: function () { return curStep * dt; },
+    isFinished: function () { return maxDurSec > 0 && curStep * dt >= maxDurSec; },
+    getCurrentTout: function () { return obtenerTout(curStep * dt, scenario, manualTout); },
+    setInputs: function (inp) {
+      if (!inp) { return; }
+      if (typeof inp.scenario === "string" && inp.scenario !== scenario) {
+        scenario = inp.scenario;
+        out.scenario = scenario;
+        maxDurSec = scenario === "manual" ? 0 : (CLIMA_PRESETS[scenario] ? CLIMA_PRESETS[scenario].durationSec : 0);
+        out.maxDurationSec = maxDurSec;
+      }
+      if (typeof inp.manualTout === "number") { manualTout = inp.manualTout; }
+      if (typeof inp.kAct === "number") { kAct = limitar(inp.kAct, 0.1, 3.0); }
+      if (typeof inp.tarifaEurKwh === "number" && inp.tarifaEurKwh > 0 && inp.tarifaEurKwh !== tarifa) {
+        tarifa = inp.tarifaEurKwh;
+        for (var i = 0; i < out.E_arc_kWh.length; i++) {
+          out.coste_arc_eur[i] = out.E_arc_kWh[i] * tarifa;
+          out.coste_std_eur[i] = out.E_std_kWh[i] * tarifa;
+        }
+        updateEnergiaSummary();
+      }
+    },
+    stepBy: function (simDeltaSec) {
+      remSec += Math.max(0, simDeltaSec);
+      var steps = Math.min(7200, Math.floor(remSec / dt));
+      remSec -= steps * dt;
+      var moved = false;
+      for (var s = 0; s < steps; s++) {
+        if (!advanceOneSecond()) { remSec = 0; break; }
+        moved = true;
+      }
+      if (moved && curStep % sampleEvery !== 0 && !(maxDurSec > 0 && curStep * dt >= maxDurSec)) {
+        writeSnapshot(false);
+      }
+      return moved;
+    },
   };
-  return out;
+}
+
+// Simulacion por lotes completa (compatibilidad y consultas rapidas)
+function runSimulation(cfg) {
+  cfg = cfg || {};
+  var scen = cfg.scenario || "skogestad";
+  var dur = scen === "manual" ? ((cfg.durationHours || 24) * 3600) : (CLIMA_PRESETS[scen] ? CLIMA_PRESETS[scen].durationSec : 74000);
+  var rt = createRealtimeSimulator(cfg);
+  var left = dur;
+  while (left > 0) {
+    var chunk = Math.min(3600, left);
+    rt.stepBy(chunk);
+    left -= chunk;
+    if (rt.isFinished()) { break; }
+  }
+  return rt.data;
 }
 
 var BarnBrainAPI = {
   PARAMS: PARAMS, PATM: PATM, CLIMA_PRESETS: CLIMA_PRESETS, SKOGESTAD_STEPS: SKOGESTAD_STEPS,
   presionSaturacion: presionSaturacion, calcularTHI: calcularTHI,
   calcularPsicrometriaDesdeHR: psicrometriaDesdeHR, calcularPsicrometriaDesdeW: psicrometriaDesdeW,
+  createRealtimeSimulator: createRealtimeSimulator,
   runSimulation: runSimulation,
 };
 if (typeof window !== "undefined") { window.BarnBrain = BarnBrainAPI; }

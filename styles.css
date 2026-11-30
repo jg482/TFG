@@ -934,6 +934,77 @@ body {
   font-weight: 500;
 }
 
+/* Selector de velocidad de muestreo / ejecución en tiempo real (x1, x2, x3, x4, x10, x30) */
+.speed-control-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.speed-group {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--bg-panel);
+}
+
+.btn-speed {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.34rem 0.62rem;
+  border: none;
+  border-right: 1px solid var(--border-light);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.btn-speed:last-child {
+  border-right: none;
+}
+
+.btn-speed:hover {
+  background: var(--bg-subtle);
+}
+
+.btn-speed.active {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+/* Sliders interactivos en tiempo real (Tout y Perturbación 80 * k_act) */
+.rt-slider-card {
+  flex: 1.15 1 240px;
+}
+
+.rt-slider-card .act-head label {
+  cursor: pointer;
+  color: var(--text-main);
+}
+
+.rt-val-tout {
+  color: var(--accent);
+}
+
+.rt-val-kact {
+  color: #1f6347;
+}
+
+.rt-range {
+  width: 100%;
+  height: 7px;
+  margin: 0.12rem 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.rt-range-kact {
+  accent-color: #1f6347;
+}
+
 /* Tira editorial de telemetría en vivo (lista limpia con separadores, sin rejilla repetitiva de tarjetas) */
 .barn3d-telemetry {
   display: flex;

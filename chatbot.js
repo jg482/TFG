@@ -108,10 +108,22 @@ var CHATBOT_CONFIG = {
           invierno: "Invierno Nominal Ene 2026",
           invierno_utopico: "Invierno Utópico Extremo",
           verano_tipico: "Verano Típico en Aragón",
-          manual: "Escalones Manuales",
+          manual: "Manual en Vivo (Slider T_out)",
         };
         done.push("escenario " + (names[act.scenario] || act.scenario));
       }
+    }
+    if (typeof act.manualTout === "number" && window.TFGSimAPI.setManualTout) {
+      window.TFGSimAPI.setManualTout(act.manualTout);
+      done.push("T_out manual a " + act.manualTout + " °C");
+    }
+    if (typeof act.kAct === "number" && window.TFGSimAPI.setKAct) {
+      window.TFGSimAPI.setKAct(act.kAct);
+      done.push("perturbación ganado 80 × " + act.kAct);
+    }
+    if (typeof act.speed === "number" && window.TFGSimAPI.setSpeed) {
+      window.TFGSimAPI.setSpeed(act.speed);
+      done.push("velocidad ×" + act.speed);
     }
     if (Array.isArray(act.openBoxes)) {
       var bNames = {
@@ -183,16 +195,18 @@ var CHATBOT_CONFIG = {
       ? "Comparativa superpuesta (**CIGR Acoplado** vs. **Skogestad**)"
       : (p.modelType === "latent" ? "**Modelo CIGR Acoplado**" : "**Modelo Skogestad (Seco)**");
     var lines = [
-      "**Estado actual:** " + modName + " en **" + st.scenarioLabel + "** (" + p.durationHours + " h).",
-      "- **T_out:** " + p.Tout_C.min + " °C a " + p.Tout_C.max + " °C | **T_in:** " + p.Tin_C.min + " °C a " + p.Tin_C.max + " °C (media " + p.Tin_C.avg + " °C).",
-      "- **CO₂:** " + p.CO2_ppm.min + " a " + p.CO2_ppm.max + " ppm (límite confort `1000 ppm`, seguridad `3000 ppm`).",
-      "- **Actuadores:** ventilación `u₁` media " + p.u1_pct.avg + "% (máx " + p.u1_pct.max + "%), calefacción `u₂` máx " + p.u2_pct.max + "%" +
-        (p.u3_pct ? ", nebulización `u₃` máx " + p.u3_pct.max + "%" : "") + ".",
+      "**Estado actual (×" + (st.speedMultiplier || 1) + "):** " + modName + " en **" + st.scenarioLabel + "** (t = " + p.durationHours + " h, carga `80 × " + (st.kAct || 1).toFixed(2) + " = " + (st.effectiveCows || 80) + " vacas`).",
+      "- **T_out actual:** `" + p.Tout_C.current + " °C` (rango " + p.Tout_C.min + " a " + p.Tout_C.max + " °C) | **T_in actual:** `" + p.Tin_C.current + " °C` (media " + p.Tin_C.avg + " °C).",
+      "- **CO₂ actual:** `" + Math.round(p.CO2_ppm.current) + " ppm` (rango " + p.CO2_ppm.min + " a " + p.CO2_ppm.max + " ppm) | **Lazo activo:** `" + (p.currentActiveLoop || "NOMINAL") + "`.",
+      "- **Actuadores:** ventilación `u₁` actual `" + p.u1_pct.current + "%` (media " + p.u1_pct.avg + "%), calefacción `u₂` actual `" + p.u2_pct.current + "%` (máx " + p.u2_pct.max + "%)" +
+        (p.u3_pct ? ", nebulización `u₃` actual `" + p.u3_pct.current + "%` (máx " + p.u3_pct.max + "%)" : "") + ".",
     ];
-    if (p.THI) {
-      lines.push("- **Psicrometría CIGR:** HR " + p.RH_pct.min + "–" + p.RH_pct.max + "%, THI máx **" + p.THI.max + "**" +
-        (p.THI.max > 72 ? " (estrés térmico activo)" : " (sin estrés térmico)") +
-        ", leche mínima **" + p.milk_kgd.min + " kg/día** (nominal `25 kg/día`).");
+    if (p.milk_kgd) {
+      lines.push("- **Psicrometría CIGR:** HR actual `" + p.RH_pct.current + "%`, THI actual **" + p.THI.current + "** (máx " + p.THI.max + ")" +
+        (p.THI.max > 72 ? " (estrés térmico detectado)" : " (sin estrés térmico)") +
+        ", leche mínima **" + p.milk_kgd.min + " kg/día**.");
+    } else if (p.THI) {
+      lines.push("- **THI estimado (HR ref 60%):** actual **" + p.THI.current + "** (máx " + p.THI.max + ").");
     }
     if (p.energia) {
       lines.push("- **Coste energético:** ARC **" + p.energia.arc_eur + " €** (" + p.energia.arc_kWh + " kWh) frente a control estándar **" +
@@ -255,9 +269,9 @@ var CHATBOT_CONFIG = {
     }
 
     if (/\b(thi|leche|estres|humedad|psicrometr|nebuliz|u3|h_fg|latente)\b/.test(q)) {
-      var extra = p && p.THI
-        ? "\n- **En esta simulación:** HR `" + p.RH_pct.min + "–" + p.RH_pct.max + "%`, THI máx **" + p.THI.max + "**, leche mínima **" + p.milk_kgd.min + " kg/día** y `u₃` máx **" + p.u3_pct.max + "%**."
-        : "\n- *Nota:* ahora estás en el Modelo Skogestad (seco). Puedes decirme **\"pon modelo CIGR y abre psicrometría\"** para verlo en vivo.";
+      var extra = p && p.milk_kgd
+        ? "\n- **En esta simulación:** HR `" + p.RH_pct.min + "–" + p.RH_pct.max + "%`, THI actual **" + p.THI.current + "** (máx **" + p.THI.max + "**), leche mínima **" + p.milk_kgd.min + " kg/día** y `u₃` máx **" + p.u3_pct.max + "%**."
+        : "\n- **THI estimado actual:** **" + (p && p.THI ? p.THI.current : "—") + "** (con HR ref 60% en Skogestad). Puedes decirme **\"pon modelo CIGR y abre psicrometría\"** para ver el balance húmedo completo.";
       return "**Psicrometría, THI y producción de leche (CIGR 2002):**\n" +
         "- El índice `THI` combina `T` y `RH`: por encima de **`72`** comienza la caída de producción (`Y₁ = 25 − 0.5·max(0, THI − 72)` kg/día por vaca).\n" +
         "- La nebulización `u₃` (hasta `0.0612 kg/s`) enfría el aire absorbiendo `m_neb · h_fg(T)`, pero eleva la humedad; por eso `CC4` la limita al **`78% HR`**." + extra;

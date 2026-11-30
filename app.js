@@ -1,4 +1,4 @@
-// app.js - Interfaz de graficas, exportacion .mat y visor 3D
+// app.js - Motor en tiempo real, graficas interactivas, exportacion .mat y visor 3D
 "use strict";
 
 var CHARTS = [
@@ -44,11 +44,8 @@ var CHARTS = [
   },
 ];
 
-var MANUAL_PRESETS = {
-  frio:  [{ tH: 0, T: 6 }, { tH: 4, T: -10 }, { tH: 10, T: -20 }, { tH: 18, T: 2 }],
-  calor: [{ tH: 0, T: 16 }, { tH: 6, T: 26 }, { tH: 12, T: 32 }, { tH: 19, T: 18 }],
-  mixto: [{ tH: 0, T: 8 }, { tH: 5, T: -15 }, { tH: 13, T: 28 }, { tH: 20, T: 10 }],
-};
+// Velocidad base a x1: 60 s simulados por segundo real (tau = 350 s asienta suavemente en ~6 s visuales)
+var BASE_SIM_RATE = 60;
 
 window.addEventListener("DOMContentLoaded", function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -57,27 +54,42 @@ window.addEventListener("DOMContentLoaded", function () {
   var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
 
   var radSkog = $("radSkogestad"), radLat = $("radLatent"), chkOv = $("chkOverlay");
-  var selScen = $("selScenario"), manualBox = $("manualParams"), helpModal = $("helpModal");
-  var inpDurH = $("inpDurH"), inpHRExt = $("inpHRExt"), selMode = $("selManualMode"), inpTarifa = $("inpTarifa");
+  var selScen = $("selScenario"), helpModal = $("helpModal"), inpTarifa = $("inpTarifa");
   var iframe3D = $("iframeBarn3D"), btnPlay = $("btnPlay3D"), slider3D = $("sliderTime3D");
+  var sliderTout = $("sliderTout"), sliderKAct = $("sliderKAct");
 
-  var manualSteps = MANUAL_PRESETS.mixto.map(function (s) { return { tH: s.tH, T: s.T }; });
-  var sim = null, simSkog = null, viewStart = 0, viewEnd = 74000;
+  var rtSim = null, rtSimSkog = null;
+  var sim = null, simSkog = null;
+  var viewStart = 0, viewEnd = 600, userZoomed = false;
   var cursorTime = null, dragStartT = null, dragCurT = null, topZ = 45;
-  var playing = false, playProgress = 0, lastTs = 0, rafId = null;
+  var playing = true, speedMult = 1, scrubIdx = null, lastTs = 0, rafId = null;
   var diagMode = "skogestad", diagAuto = true, diagSelected = null;
 
   function hasLatent() { return chkOv.checked || radLat.checked; }
-  function fmtTime(s, tot) { return tot <= 90000 ? Math.round(s) + "s" : (s / 3600).toFixed(1) + "h"; }
+  function fmtTime(s, tot) { return (tot || s) <= 90000 ? Math.round(s) + " s" : (s / 3600).toFixed(1) + " h"; }
   function metrics(W, H) {
     var fs = clamp(Math.round(Math.min(W / 55, H / 16)), 11, 18);
     return { fs: fs, subFs: Math.round(fs * 0.74), L: Math.round(fs * 4.5), R: 18, T: Math.round(fs * 1.25), B: Math.round(fs * 2.15) };
   }
 
   function findIdx(arr, tq) {
+    if (!arr || !arr.length) { return 0; }
     var lo = 0, hi = arr.length - 1;
     while (lo < hi) { var m = (lo + hi) >> 1; if (arr[m] < tq) { lo = m + 1; } else { hi = m; } }
     return (lo > 0 && Math.abs(arr[lo - 1] - tq) < Math.abs(arr[lo] - tq)) ? lo - 1 : lo;
+  }
+
+  function getActiveIdx() {
+    if (!sim || !sim.t.length) { return 0; }
+    if (scrubIdx !== null) { return clamp(scrubIdx, 0, sim.t.length - 1); }
+    return sim.t.length - 1;
+  }
+
+  function updateAutoViewport() {
+    if (!sim || !sim.t.length || userZoomed) { return; }
+    var lastT = sim.t[sim.t.length - 1];
+    viewStart = 0;
+    viewEnd = Math.max(300, Math.ceil(lastT * 1.04));
   }
 
   function boundsY(cfg) {
@@ -89,18 +101,21 @@ window.addEventListener("DOMContentLoaded", function () {
         for (var k = i0; k <= i1; k++) { var v = ds[s.key][k]; if (v < mn) { mn = v; } if (v > mx) { mx = v; } }
       });
     });
-    var span = Math.max(0.01, mx - mn), raw = (span * 1.12) / 5;
+    if (!isFinite(mn) || !isFinite(mx)) { mn = 0; mx = 10; }
+    var span = Math.max(0.5, mx - mn), raw = (span * 1.15) / 5;
     var p10 = Math.pow(10, Math.floor(Math.log10(raw))), nr = raw / p10;
     var step = (nr <= 1 ? 1 : nr <= 2 ? 2 : nr <= 5 ? 5 : 10) * p10;
-    var yMin = Math.floor((mn - span * 0.06) / step) * step;
-    var yMax = Math.ceil((mx + span * 0.06) / step) * step;
+    var yMin = Math.floor((mn - span * 0.08) / step) * step;
+    var yMax = Math.ceil((mx + span * 0.08) / step) * step;
     return { yMin: yMin, yMax: yMax <= yMin ? yMin + step : yMax, yStep: step };
   }
 
   // Graficas nitidas (Retina / HiDPI)
   function drawChart(cfg) {
+    if (!sim || !sim.t.length) { return; }
     if (cfg.onlyLatent && !hasLatent()) { return; }
-    var canvas = $(cfg.canvasId), wrap = canvas.parentElement;
+    var canvas = $(cfg.canvasId); if (!canvas) { return; }
+    var wrap = canvas.parentElement;
     var dpr = Math.min(window.devicePixelRatio || 1, 3);
     var W = wrap.clientWidth > 50 ? wrap.clientWidth : 900;
     var H = wrap.clientHeight > 50 ? wrap.clientHeight : 220;
@@ -128,11 +143,12 @@ window.addEventListener("DOMContentLoaded", function () {
       ctx.fillStyle = "#000"; ctx.textAlign = "right";
       ctx.fillText(Math.abs(b.yStep) < 1 ? val.toFixed(1) : val.toFixed(0), m.L - 7, y + Math.round(m.fs * 0.35));
     }
+    var totRef = Math.max(viewEnd, sim.t[sim.t.length - 1]);
     for (i = 0; i <= 8; i++) {
       var x = m.L + (i / 8) * pW;
       ctx.strokeStyle = "#e6e6e6"; ctx.beginPath(); ctx.moveTo(x, m.T); ctx.lineTo(x, m.T + pH); ctx.stroke();
       ctx.fillStyle = "#000"; ctx.textAlign = "center";
-      ctx.fillText(fmtTime(viewStart + (span * i) / 8, sim.durationSec), x, m.T + pH + Math.round(m.fs * 1.45));
+      ctx.fillText(fmtTime(viewStart + (span * i) / 8, totRef), x, m.T + pH + Math.round(m.fs * 1.45));
     }
 
     ctx.save(); ctx.beginPath(); ctx.rect(m.L, m.T, pW, pH); ctx.clip();
@@ -148,13 +164,21 @@ window.addEventListener("DOMContentLoaded", function () {
     cfg.series.forEach(function (s) {
       if (s.onlyLatent && sim.modelType !== "latent") { return; }
       function plot(ds, col, lw, dash) {
+        if (!ds || !ds.t.length) { return; }
+        var endK = Math.min(i1, ds.t.length - 1);
         ctx.save(); if (dash) { ctx.setLineDash(dash); }
         ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
-        for (var k = i0; k <= i1; k += step) {
+        for (var k = i0; k <= endK; k += step) {
           var px = toX(ds.t[k]), py = toY(ds[s.key][k]);
           if (k === i0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
         }
-        ctx.lineTo(toX(ds.t[i1]), toY(ds[s.key][i1])); ctx.stroke(); ctx.restore();
+        ctx.lineTo(toX(ds.t[endK]), toY(ds[s.key][endK])); ctx.stroke();
+        // Punto vivo en la punta de la curva
+        if (!dash && endK === ds.t.length - 1) {
+          ctx.fillStyle = col; ctx.beginPath();
+          ctx.arc(toX(ds.t[endK]), toY(ds[s.key][endK]), 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
       plot(sim, s.color, s.w, null);
       if (simSkog && s.ov) { plot(simSkog, s.skog || "#181715", 1.7, [6, 4]); }
@@ -166,8 +190,9 @@ window.addEventListener("DOMContentLoaded", function () {
       ctx.strokeStyle = "#0072bd"; ctx.strokeRect(x1, m.T, x2 - x1, pH);
     }
 
-    if (cursorTime !== null && cursorTime >= viewStart && cursorTime <= viewEnd) {
-      var cx = toX(cursorTime), idx = findIdx(sim.t, cursorTime), row = 0;
+    var inspectT = cursorTime !== null ? cursorTime : (scrubIdx !== null ? sim.t[getActiveIdx()] : null);
+    if (inspectT !== null && inspectT >= viewStart && inspectT <= viewEnd) {
+      var cx = toX(inspectT), idx = findIdx(sim.t, inspectT), row = 0;
       ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "#000";
       ctx.beginPath(); ctx.moveTo(cx, m.T); ctx.lineTo(cx, m.T + pH); ctx.stroke(); ctx.restore();
 
@@ -178,7 +203,9 @@ window.addEventListener("DOMContentLoaded", function () {
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.stroke();
 
         var rest = ": " + val.toFixed(s.dec) + (s.unit ? " " + s.unit : "");
-        if (simSkog && s.ov) { rest += " (Skog: " + simSkog[s.key][idx].toFixed(s.dec) + ")"; }
+        if (simSkog && s.ov && simSkog[s.key][idx] !== undefined) {
+          rest += " (Skog: " + simSkog[s.key][idx].toFixed(s.dec) + ")";
+        }
         ctx.font = baseFont;
         var wN = ctx.measureText(s.name).width, wR = ctx.measureText(rest).width, wS = 0;
         if (s.sub) { ctx.font = subFont; wS = ctx.measureText(s.sub).width; ctx.font = baseFont; }
@@ -197,6 +224,7 @@ window.addEventListener("DOMContentLoaded", function () {
 
   function renderAll() {
     if (!sim) { return; }
+    updateAutoViewport();
     CHARTS.forEach(drawChart);
     if (cursorTime !== null) { updateDiagramLive(findIdx(sim.t, cursorTime)); }
   }
@@ -261,7 +289,12 @@ window.addEventListener("DOMContentLoaded", function () {
   function downloadMat() {
     if (!sim) { return; }
     var P = window.BarnBrain.PARAMS;
-    var vars = { modelType: sim.modelType, scenario: sim.scenario, PATM: P.Patm, durationSec: sim.durationSec, Ncows: P.Ncows, UA: P.UA, QhmaxKw: P.QhmaxKw };
+    var kAct = parseFloat(sliderKAct.value) || 1.0;
+    var vars = {
+      modelType: sim.modelType, scenario: sim.scenario, PATM: P.Patm,
+      durationSec: sim.t[sim.t.length - 1] || 0, Ncows_base: P.Ncows, k_act: kAct, Ncows_eff: P.Ncows * kAct,
+      UA: P.UA, QhmaxKw: P.QhmaxKw,
+    };
     ["t", "Tout", "T", "CO2", "RH", "THI", "milk", "HR_ext", "P_sat_ext", "Pv_ext", "w_ext", "w_ext_gkg",
      "P_sat_int", "Pv_int", "w_int", "w_gkg", "hpu", "Phi_tot", "Phi_s", "Phi_lat", "h_fg_kJkg",
      "q", "Qh", "m_neb", "u1", "u2", "u3", "P_arc_kW", "P_std_kW", "E_arc_kWh", "E_std_kWh", "coste_arc_eur", "coste_std_eur"
@@ -275,73 +308,103 @@ window.addEventListener("DOMContentLoaded", function () {
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  // Visor 3D y reproductor (1 min)
+  // Comunicacion con el Gemelo 3D y actualizacion de telemetria + THI siempre visible
   function post3D(payload) {
     if (iframe3D && iframe3D.contentWindow) {
       iframe3D.contentWindow.postMessage({ type: "ESTABLO3D_SET_ESTADO", payload: payload }, "*");
     }
   }
 
-  function sync3D(p, moveCursor) {
-    if (!sim || !sim.t.length) { return; }
-    playProgress = clamp(p, 0, 1);
-    var idx = findIdx(sim.t, playProgress * sim.durationSec);
-    var esCigr = sim.modelType === "latent";
-    var u1 = sim.u1[idx], u2 = sim.u2[idx], u3 = esCigr ? sim.u3[idx] : 0;
-    var Tin = sim.T[idx], THI = esCigr ? sim.THI[idx] : 0;
+  function updateKActReadout() {
+    var k = parseFloat(sliderKAct.value) || 1.0;
+    var eq = Math.round(window.BarnBrain.PARAMS.Ncows * k);
+    setTxt("valSliderKAct", "80 × " + k.toFixed(2) + " (" + eq + " vacas)");
+  }
 
-    slider3D.value = Math.round(playProgress * 1000);
-    setTxt("lblSimTime", "t = " + fmtTime(sim.t[idx], sim.durationSec) + " / " + fmtTime(sim.durationSec, sim.durationSec));
-    var sec = Math.round(playProgress * 60);
-    setTxt("lblRealTime", (sec < 600 ? "0" : "") + Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + " / 01:00");
+  function syncTelemetryAnd3D() {
+    if (!sim || !sim.t.length) { return; }
+    var idx = getActiveIdx();
+    var esCigr = sim.modelType === "latent";
+    var curT = sim.t[idx];
+    var maxDur = sim.maxDurationSec || 0;
+    var u1 = sim.u1[idx], u2 = sim.u2[idx], u3 = esCigr ? sim.u3[idx] : 0;
+    var Tout = sim.Tout[idx], Tin = sim.T[idx], RH = sim.RH[idx], THI = sim.THI[idx];
+
+    // Barra superior de tiempo y progreso
+    if (maxDur > 0) {
+      slider3D.value = Math.round(clamp(curT / maxDur, 0, 1) * 1000);
+      setTxt("lblSimTime", "t = " + fmtTime(curT, maxDur) + " / " + fmtTime(maxDur, maxDur));
+      setTxt("lblRealTime", (scrubIdx !== null ? "Inspección histórica" : ("En vivo · ×" + speedMult)));
+    } else {
+      var endIdx = Math.max(1, sim.t.length - 1);
+      slider3D.value = scrubIdx !== null ? Math.round((idx / endIdx) * 1000) : 1000;
+      setTxt("lblSimTime", "t = " + fmtTime(curT, curT));
+      setTxt("lblRealTime", "Manual continuo · ×" + speedMult);
+    }
     setTxt("lblLoop3D", "Lazo: " + (sim.activeLoop[idx] || "NOMINAL"));
 
-    setTxt("val3Du1", u1.toFixed(1) + " %"); $("bar3Du1").style.width = u1 + "%"; setTxt("sub3Du1", "q = " + sim.q[idx].toFixed(2) + " m³/s");
-    setTxt("val3Du2", u2.toFixed(1) + " %"); $("bar3Du2").style.width = u2 + "%"; $("sub3Du2").innerHTML = "Q<sub>h</sub> = " + (sim.Qh[idx] / 1000).toFixed(1) + " kW";
-    if ($("card3Du3")) { $("card3Du3").classList.toggle("hidden", !esCigr); }
-    if ($("btnViewMisting")) { $("btnViewMisting").classList.toggle("hidden", !esCigr); }
-    setTxt("val3Du3", u3.toFixed(1) + " %"); $("bar3Du3").style.width = u3 + "%"; $("sub3Du3").innerHTML = "m<sub>neb</sub> = " + ((u3 / 100) * 115).toFixed(0) + " L/h";
+    // Si estamos siguiendo un escenario programado en vivo, el slider Tout refleja Tout(t)
+    if (selScen.value !== "manual" && scrubIdx === null) {
+      sliderTout.value = clamp(Math.round(Tout * 2) / 2, -44, 38);
+    }
+    var shownTout = selScen.value === "manual" ? (parseFloat(sliderTout.value) || 0) : Tout;
+    setTxt("valSliderTout", (shownTout >= 0 ? "+" : "") + shownTout.toFixed(1) + " °C");
+    if ($("subToutMode")) {
+      $("subToutMode").innerHTML = selScen.value === "manual"
+        ? "Modo Manual activo · T<sub>out</sub> gobernada en vivo por este slider"
+        : "Siguiendo escenario · arrastra para tomar control manual en vivo";
+    }
+    updateKActReadout();
 
-    setTxt("val3DTout", sim.Tout[idx].toFixed(1) + " °C");
+    // Lecturas ambientales y THI siempre visible
+    setTxt("val3DTout", (Tout >= 0 ? "+" : "") + Tout.toFixed(1) + " °C");
     setTxt("val3DTin", Tin.toFixed(1) + " °C");
     setTxt("val3DCO2", Math.round(sim.CO2[idx]) + " ppm");
-    setTxt("val3DRH", esCigr ? sim.RH[idx].toFixed(1) + " %" : "N/A");
-    setTxt("val3DTHI", esCigr ? THI.toFixed(1) : "N/A");
+    setTxt("lbl3DRH", esCigr ? "HR:" : "HR ref:");
+    setTxt("val3DRH", RH.toFixed(1) + " %");
+    setTxt("lbl3DTHI", esCigr ? "THI:" : "THI (est.):");
+    setTxt("val3DTHI", THI.toFixed(1));
 
-    var estado = { txt: "Solo Modelo CIGR", col: "#9ca3af", bg: "#efefef" };
-    if (esCigr) {
-      if (Tin <= 0) { estado = { txt: "Riesgo congelación", col: "#dc2626", bg: "#fee2e2" }; }
-      else if (Tin < 5) { estado = { txt: "Frío (bajo confort)", col: "#0284c7", bg: "#e0f2fe" }; }
-      else if (THI < 68) { estado = { txt: "Confort térmico", col: "#1f6347", bg: "#e6f4ed" }; }
-      else if (THI < 72) { estado = { txt: "Estrés leve", col: "#b87314", bg: "#fef3c7" }; }
-      else if (THI < 79) { estado = { txt: "Estrés moderado", col: "#ea580c", bg: "#ffedd5" }; }
-      else { estado = { txt: "Estrés severo", col: "#dc2626", bg: "#fee2e2" }; }
-    }
+    var estado;
+    if (Tin <= 0) { estado = { txt: "Riesgo congelación", col: "#dc2626", bg: "#fee2e2" }; }
+    else if (Tin < 5) { estado = { txt: "Frío (bajo confort)", col: "#0284c7", bg: "#e0f2fe" }; }
+    else if (THI < 68) { estado = { txt: "Confort térmico", col: "#1f6347", bg: "#e6f4ed" }; }
+    else if (THI < 72) { estado = { txt: "Estrés leve", col: "#b87314", bg: "#fef3c7" }; }
+    else if (THI < 79) { estado = { txt: "Estrés moderado", col: "#ea580c", bg: "#ffedd5" }; }
+    else { estado = { txt: "Estrés severo", col: "#dc2626", bg: "#fee2e2" }; }
+
     if ($("dot3DTHI")) { $("dot3DTHI").style.backgroundColor = estado.col; }
-    if ($("txt3DTHI")) { $("txt3DTHI").textContent = estado.txt; $("txt3DTHI").style.color = estado.col; $("txt3DTHI").style.backgroundColor = estado.bg; }
+    if ($("txt3DTHI")) {
+      $("txt3DTHI").textContent = estado.txt;
+      $("txt3DTHI").style.color = estado.col;
+      $("txt3DTHI").style.backgroundColor = estado.bg;
+    }
 
-    var en = sim.energia, tr = en.tarifaEurKwh;
-    setTxt("valCostStdTot", en.std_eur.toFixed(2) + " €"); setTxt("valKwhStdTot", "Total: " + en.std_kWh.toFixed(1) + " kWh");
-    setTxt("valCostStdNow", "Acumulado t: " + sim.coste_std_eur[idx].toFixed(2) + " €");
-    setTxt("valCostArcTot", en.arc_eur.toFixed(2) + " €"); setTxt("valKwhArcTot", "Total: " + en.arc_kWh.toFixed(1) + " kWh");
-    setTxt("valCostArcNow", "Acumulado t: " + sim.coste_arc_eur[idx].toFixed(2) + " €");
-    setTxt("valSaveEur", en.ahorro_eur.toFixed(2) + " € (" + en.ahorro_pct.toFixed(1) + " %)");
-    setTxt("valSaveKwh", en.ahorro_kWh.toFixed(1) + " kWh ahorrados");
+    // Coste energetico acumulado en tiempo real
+    var en = sim.energia;
+    if (en) {
+      var tr = en.tarifaEurKwh;
+      setTxt("valCostStdTot", en.std_eur.toFixed(2) + " €"); setTxt("valKwhStdTot", "Acumulado: " + en.std_kWh.toFixed(1) + " kWh");
+      setTxt("valCostStdNow", "Instante t: " + (sim.coste_std_eur[idx] || 0).toFixed(2) + " €");
+      setTxt("valCostArcTot", en.arc_eur.toFixed(2) + " €"); setTxt("valKwhArcTot", "Acumulado: " + en.arc_kWh.toFixed(1) + " kWh");
+      setTxt("valCostArcNow", "Instante t: " + (sim.coste_arc_eur[idx] || 0).toFixed(2) + " €");
+      setTxt("valSaveEur", en.ahorro_eur.toFixed(2) + " € (" + en.ahorro_pct.toFixed(1) + " %)");
+      setTxt("valSaveKwh", en.ahorro_kWh.toFixed(1) + " kWh ahorrados");
 
-    var fmtRow = function (k) { return k.toFixed(1) + " kWh (" + (k * tr).toFixed(2) + " €)"; };
-    var fmtDif = function (s, a) { var d = (s - a) * tr; return (d >= 0 ? "−" : "+") + Math.abs(d).toFixed(2) + " €"; };
-    setTxt("tdStdVent", fmtRow(en.std_vent_kWh)); setTxt("tdArcVent", fmtRow(en.arc_vent_kWh)); setTxt("tdDifVent", fmtDif(en.std_vent_kWh, en.arc_vent_kWh));
-    setTxt("tdStdCal", fmtRow(en.std_cal_kWh)); setTxt("tdArcCal", fmtRow(en.arc_cal_kWh)); setTxt("tdDifCal", fmtDif(en.std_cal_kWh, en.arc_cal_kWh));
-    setTxt("tdStdNeb", fmtRow(en.std_neb_kWh)); setTxt("tdArcNeb", fmtRow(en.arc_neb_kWh)); setTxt("tdDifNeb", fmtDif(en.std_neb_kWh, en.arc_neb_kWh));
-    if ($("rowEnergyNeb")) { $("rowEnergyNeb").classList.toggle("hidden", !esCigr); }
+      var fmtRow = function (k) { return k.toFixed(1) + " kWh (" + (k * tr).toFixed(2) + " €)"; };
+      var fmtDif = function (s, a) { var d = (s - a) * tr; return (d >= 0 ? "−" : "+") + Math.abs(d).toFixed(2) + " €"; };
+      setTxt("tdStdVent", fmtRow(en.std_vent_kWh)); setTxt("tdArcVent", fmtRow(en.arc_vent_kWh)); setTxt("tdDifVent", fmtDif(en.std_vent_kWh, en.arc_vent_kWh));
+      setTxt("tdStdCal", fmtRow(en.std_cal_kWh)); setTxt("tdArcCal", fmtRow(en.arc_cal_kWh)); setTxt("tdDifCal", fmtDif(en.std_cal_kWh, en.arc_cal_kWh));
+      setTxt("tdStdNeb", fmtRow(en.std_neb_kWh)); setTxt("tdArcNeb", fmtRow(en.arc_neb_kWh)); setTxt("tdDifNeb", fmtDif(en.std_neb_kWh, en.arc_neb_kWh));
+      if ($("rowEnergyNeb")) { $("rowEnergyNeb").classList.toggle("hidden", !esCigr); }
+    }
 
     post3D({
       u1: u1, u2: u2, u3: u3, showMisting: esCigr, autoControl: false,
-      T_ext: sim.Tout[idx], RH_ext: esCigr ? sim.HR_ext[idx] : 60,
-      T_int: Tin, RH_int: esCigr ? sim.RH[idx] : 0, CO2_int: sim.CO2[idx], THI: THI,
+      T_ext: Tout, RH_ext: esCigr ? sim.HR_ext[idx] : 60,
+      T_int: Tin, RH_int: RH, CO2_int: sim.CO2[idx], THI: THI,
     });
-    updateDiagramLive(idx);
-    if (moveCursor) { cursorTime = sim.t[idx]; renderAll(); }
+    if (cursorTime === null) { updateDiagramLive(idx); }
   }
 
   // Esquema de Control ARC estilo LaTeX / TikZ interactivo
@@ -361,7 +424,7 @@ window.addEventListener("DOMContentLoaded", function () {
     SEL3:  { tag: "SEL₃ (max)", desc: "Selector máximo final para u₁ entre SEL₂, TC₁ (20 °C) y CC₁ (3000 ppm). Prioridad a seguridad vital y calor." },
     SEL1:  { tag: "SEL₁ (min)", desc: "Selector/saturador de calefacción u₂ ∈ [0, 100 %] gobernado por TC (4 °C)." },
     SEL6:  { tag: "SEL₆ (min)", desc: "Selector mínimo de nebulización u₃ entre TC₄ (22 °C) y CC₄ (HR 78 %). Enfría sin condensación." },
-    PLANT: { tag: "Planta",   desc: "Dinámica del establo (N = 80 vacas, integradores ∫ y retardo de medida). Balance de T, CO₂ y (en CIGR) humedad w, RH y THI." },
+    PLANT: { tag: "Planta",   desc: "Dinámica del establo (80 × k_act vacas, integradores ∫ y retardo de medida). Balance de T, CO₂ y (en CIGR) humedad w, RH y THI." },
   };
 
   function showDiagInfo(id) {
@@ -374,7 +437,7 @@ window.addEventListener("DOMContentLoaded", function () {
     if (!info) { return; }
     var liveStr = "";
     if (sim && sim.vPI && sim.vPI.length) {
-      var idx = findIdx(sim.t, (cursorTime !== null ? cursorTime : playProgress * sim.durationSec));
+      var idx = cursorTime !== null ? findIdx(sim.t, cursorTime) : getActiveIdx();
       var vp = sim.vPI[idx];
       if (vp && vp[id] !== undefined) { liveStr = " · Salida actual: " + vp[id].toFixed(1) + " %"; }
     }
@@ -415,19 +478,16 @@ window.addEventListener("DOMContentLoaded", function () {
     };
 
     var out = [
-      '<defs>',
+      "<defs>",
       '<marker id="arrB" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#111"/></marker>',
       '<marker id="arrC" viewBox="0 0 8 6" refX="7" refY="3" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0 L8,3 L0,6 z" fill="#0095e8"/></marker>',
       "</defs>",
-      // Sumadores + PI de ventilacion (u1)
       sumJ(104, 42, "1000 ppm", "c"), wire("e-cc2", "M112,42 L134,42", true), piBox("CC2", 136, 27, "CC", "2"),
       sumJ(104, 92, "5 °C", "T"),     wire("e-tc3", "M112,92 L134,92", true), piBox("TC3", 136, 77, "TC", "3"),
       sumJ(104, 148, "0 °C", "T"),    wire("e-tc2", "M112,148 L134,148", true), piBox("TC2", 136, 133, "TC", "2"),
       sumJ(104, 198, "20 °C", "T"),   wire("e-tc1", "M112,198 L134,198", true), piBox("TC1", 136, 183, "TC", "1"),
       sumJ(104, 248, "3000 ppm", "c"),wire("e-cc1", "M112,248 L134,248", true), piBox("CC1", 136, 233, "CC", "1"),
-      // Nominal 50%
       '<g class="tk-block" data-node="NOM"><rect class="tk-box" x="196" y="104" width="44" height="22" rx="1"/><text x="218" y="119" text-anchor="middle" class="tk-sp">50 %</text></g>',
-      // Selectores de ventilacion
       wire("w-tc3", "M194,92 L262,92", true),
       wire("w-nom", "M240,115 L262,115", true),
       selBox("SEL5", 264, 82, 44, 42, "min", "5"),
@@ -444,7 +504,6 @@ window.addEventListener("DOMContentLoaded", function () {
       wire("w-u1", "M534,198 L616,198", true),
       '<text x="574" y="191" text-anchor="middle" class="tk-math" font-size="13" data-lbl="u1">u<tspan dy="3" font-size="9" font-style="normal">1</tspan></text>',
       '<text id="diagU1" x="574" y="213" text-anchor="middle" class="tk-live">50.0 %</text>',
-      // Lazo de calefaccion (u2)
       sumJ(104, 312, "4 °C", "T"), wire("e-tc", "M112,312 L134,312", true), piBox("TC", 136, 297, "TC", ""),
       wire("w-tc", "M194,312 L334,312", true),
       selBox("SEL1", 336, 294, 44, 36, "min", "1"),
@@ -466,7 +525,6 @@ window.addEventListener("DOMContentLoaded", function () {
       );
     }
 
-    // Bloque de planta + perturbaciones + salidas
     var pH = cigr ? 202 : 148;
     out.push(
       wire("d-tout", "M658,108 L658,148", true),
@@ -481,9 +539,8 @@ window.addEventListener("DOMContentLoaded", function () {
       '<rect class="tk-box" x="618" y="150" width="144" height="' + pH + '" rx="1.5"/>',
       '<text x="690" y="' + (150 + pH * 0.38) + '" text-anchor="middle" class="tk-math" font-size="15">P<tspan dy="3" font-size="10" font-style="normal">establo</tspan></text>',
       '<text x="690" y="' + (150 + pH * 0.56) + '" text-anchor="middle" class="tk-sp">' + (cigr ? "cowBarnModel_CIGR" : "cowBarnModel (Seco)") + "</text>",
-      '<text x="690" y="' + (150 + pH * 0.72) + '" text-anchor="middle" class="tk-sp">∫ · Delay · N = 80</text>',
+      '<text x="690" y="' + (150 + pH * 0.72) + '" text-anchor="middle" class="tk-sp">∫ · Delay · 80×k_act</text>',
       "</g>",
-      // Salidas
       wire("y-c", "M762,188 L882,188", true),
       '<text x="822" y="181" text-anchor="middle" class="tk-math" font-size="12.5">c <tspan font-style="normal" font-size="10">(CO₂)</tspan></text>',
       '<text id="diagCO2" x="822" y="203" text-anchor="middle" class="tk-live">950 ppm</text>',
@@ -505,15 +562,14 @@ window.addEventListener("DOMContentLoaded", function () {
       g.addEventListener("mouseenter", function () { showDiagInfo(g.dataset.node); });
       g.addEventListener("click", function () { showDiagInfo(g.dataset.node); });
     });
-    if (sim && sim.t.length) {
-      updateDiagramLive(findIdx(sim.t, cursorTime !== null ? cursorTime : playProgress * sim.durationSec));
-    }
+    if (sim && sim.t.length) { updateDiagramLive(getActiveIdx()); }
   }
 
   function updateDiagramLive(idx) {
     var box = $("boxDiagram"), svg = $("arcDiagramSvg");
     if (!box || !svg || !sim || !sim.t.length) { return; }
     var ds = (diagMode === "skogestad" && simSkog) ? simSkog : sim;
+    idx = clamp(idx, 0, ds.t.length - 1);
     var match = (ds.modelType === diagMode);
     var cigr = diagMode === "latent";
 
@@ -523,10 +579,10 @@ window.addEventListener("DOMContentLoaded", function () {
     setTxt("diagCO2", match ? Math.round(ds.CO2[idx]) + " ppm" : "—");
     setTxt("diagT", match ? ds.T[idx].toFixed(1) + " °C" : "—");
     if (cigr) {
-      setTxt("diagU3", match ? ds.u3[idx].toFixed(1) + " %" : "—");
+      setTxt("diagU3", match && ds.u3 ? ds.u3[idx].toFixed(1) + " %" : "—");
       setTxt("diagRH", match ? ds.RH[idx].toFixed(1) + " %" : "—");
       setTxt("diagTHI", match ? ds.THI[idx].toFixed(1) : "—");
-      setTxt("diagWext", match ? ds.w_ext_gkg[idx].toFixed(1) + " g/kg" : "—");
+      setTxt("diagWext", match && ds.w_ext_gkg ? ds.w_ext_gkg[idx].toFixed(1) + " g/kg" : "—");
     }
 
     var activeNodes = {}, activeWires = {};
@@ -547,7 +603,7 @@ window.addEventListener("DOMContentLoaded", function () {
         activeNodes.TC = activeNodes.SEL1 = true;
         activeWires["w-tc"] = activeWires["w-u2"] = true;
       }
-      if (cigr && ds.u3[idx] > 0.1) {
+      if (cigr && ds.u3 && ds.u3[idx] > 0.1) {
         var vp = ds.vPI[idx] || {};
         var win3 = (vp.CC4 !== undefined && vp.CC4 < vp.TC4) ? "CC4" : "TC4";
         activeNodes[win3] = activeNodes.SEL6 = true;
@@ -564,84 +620,92 @@ window.addEventListener("DOMContentLoaded", function () {
     if (diagSelected) { showDiagInfo(diagSelected); }
   }
 
+  // ============================================================================
+  // INICIALIZACION Y BUCLE EN TIEMPO REAL
+  // ============================================================================
+  function initRealtimeSim(autoStart) {
+    var cfg = {
+      scenario: selScen.value,
+      manualTout: parseFloat(sliderTout.value) || 0,
+      kAct: parseFloat(sliderKAct.value) || 1.0,
+      tarifaEurKwh: Math.max(0.01, parseFloat(inpTarifa.value) || 0.18),
+    };
+    if (chkOv.checked) {
+      cfg.modelType = "latent"; rtSim = window.BarnBrain.createRealtimeSimulator(cfg); sim = rtSim.data;
+      cfg.modelType = "skogestad"; rtSimSkog = window.BarnBrain.createRealtimeSimulator(cfg); simSkog = rtSimSkog.data;
+    } else {
+      cfg.modelType = radLat.checked ? "latent" : "skogestad";
+      rtSim = window.BarnBrain.createRealtimeSimulator(cfg); sim = rtSim.data;
+      rtSimSkog = null; simSkog = null;
+    }
+    radSkog.disabled = radLat.disabled = chkOv.checked;
+    scrubIdx = null;
+    userZoomed = false;
+    viewStart = 0; viewEnd = 300;
+    if (diagAuto) { renderDiagram(sim.modelType); } else { renderDiagram(diagMode); }
+    renderLegends();
+    syncTelemetryAnd3D();
+    renderAll();
+    if (autoStart !== false) { setPlaying(true); }
+  }
+
   function setPlaying(on) {
+    if (on && rtSim && rtSim.isFinished() && selScen.value !== "manual") {
+      initRealtimeSim(false);
+    }
+    if (on) { scrubIdx = null; }
     playing = on;
     btnPlay.classList.toggle("is-playing", on);
-    btnPlay.textContent = on ? "⏸ Pausar" : "▶ Play (1 min)";
-    if (!on) { if (rafId) { cancelAnimationFrame(rafId); rafId = null; } return; }
-    if (playProgress >= 0.999) { playProgress = 0; }
+    btnPlay.textContent = on ? "⏸ Pausar" : "▶ Ejecutar";
+    if (!on) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      syncTelemetryAnd3D();
+      return;
+    }
     lastTs = performance.now();
+    if (rafId) { cancelAnimationFrame(rafId); }
     rafId = requestAnimationFrame(function loop(now) {
       if (!playing) { return; }
-      playProgress += Math.min(100, now - lastTs) / 60000; lastTs = now;
-      if (playProgress >= 1) { sync3D(1, true); setPlaying(false); return; }
-      sync3D(playProgress, true);
+      var realDtSec = Math.min(0.1, Math.max(0, (now - lastTs) / 1000));
+      lastTs = now;
+      var deltaSim = realDtSec * BASE_SIM_RATE * speedMult;
+      var moved = rtSim ? rtSim.stepBy(deltaSim) : false;
+      if (rtSimSkog) { rtSimSkog.stepBy(deltaSim); }
+      if (moved) {
+        syncTelemetryAnd3D();
+        renderAll();
+      }
+      if (rtSim && rtSim.isFinished()) {
+        setPlaying(false);
+        return;
+      }
       rafId = requestAnimationFrame(loop);
     });
   }
 
-  // Editor de escalones manuales
-  function drawManualPreview() {
-    var svg = $("manualPreviewSvg"); if (!svg) { return; }
-    var dur = Math.max(2, parseFloat(inpDurH.value) || 24), mode = selMode.value;
-    var list = manualSteps.slice().sort(function (a, b) { return a.tH - b.tH; });
-    var mn = -5, mx = 25;
-    list.forEach(function (s) { if (s.T < mn) { mn = s.T; } if (s.T > mx) { mx = s.T; } });
-    var pad = Math.max(4, (mx - mn) * 0.15); mn -= pad; mx += pad;
-    var sx = function (h) { return 4 + clamp(h / dur, 0, 1) * 172; };
-    var sy = function (T) { return 42 - ((T - mn) / Math.max(1, mx - mn)) * 38; };
-
-    var pts = [[sx(0), sy(list[0].T)]];
-    list.forEach(function (s, i) {
-      if (i > 0 && mode === "step") { pts.push([sx(s.tH), sy(list[i - 1].T)]); }
-      pts.push([sx(s.tH), sy(s.T)]);
-    });
-    pts.push([sx(dur), sy(list[list.length - 1].T)]);
-    var y0 = sy(0);
-    svg.innerHTML =
-      (y0 > 3 && y0 < 43 ? '<line x1="4" y1="' + y0.toFixed(1) + '" x2="176" y2="' + y0.toFixed(1) + '" stroke="#d4d4d4" stroke-dasharray="3,2"/>' : "") +
-      '<polyline fill="none" stroke="#1b4965" stroke-width="2" points="' + pts.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ") + '"/>';
-  }
-
-  function renderManualSteps() {
-    var box = $("manualStepsList"); if (!box) { return; }
-    box.innerHTML = "";
-    manualSteps.forEach(function (st, idx) {
-      var div = document.createElement("div"); div.className = "step-chip";
-      div.innerHTML = "<strong>#" + (idx + 1) + "</strong> Desde " +
-        '<input type="number" class="st-h" min="0" max="240" value="' + st.tH + '"/> h → ' +
-        '<input type="number" class="st-t" min="-40" max="45" value="' + st.T + '"/> °C' +
-        (manualSteps.length > 1 ? '<button type="button" class="btn-del-step">×</button>' : "");
-      div.querySelector(".st-h").addEventListener("change", function () { st.tH = clamp(parseFloat(this.value) || 0, 0, 240); drawManualPreview(); runAndDraw(false); });
-      div.querySelector(".st-t").addEventListener("change", function () { st.T = clamp(parseFloat(this.value) || 0, -40, 45); drawManualPreview(); runAndDraw(false); });
-      var del = div.querySelector(".btn-del-step");
-      if (del) { del.addEventListener("click", function () { manualSteps.splice(idx, 1); renderManualSteps(); runAndDraw(false); }); }
-      box.appendChild(div);
-    });
-    drawManualPreview();
-  }
-
-  // Simulacion principal y ventanas flotantes
-  function runAndDraw(resetZoom) {
-    manualBox.classList.toggle("hidden", selScen.value !== "manual");
-    if ($("wrapHRExt")) { $("wrapHRExt").classList.toggle("hidden", !hasLatent()); }
-    var cfg = {
-      scenario: selScen.value, durationHours: clamp(parseFloat(inpDurH.value) || 24, 2, 240),
-      manualMode: selMode.value, manualSteps: manualSteps,
-      tarifaEurKwh: Math.max(0.01, parseFloat(inpTarifa.value) || 0.18),
-      hrExt: clamp(parseFloat(inpHRExt.value) || 83.7, 10, 100),
-    };
-    if (chkOv.checked) {
-      cfg.modelType = "latent"; sim = window.BarnBrain.runSimulation(cfg);
-      cfg.modelType = "skogestad"; simSkog = window.BarnBrain.runSimulation(cfg);
-    } else {
-      cfg.modelType = radLat.checked ? "latent" : "skogestad";
-      sim = window.BarnBrain.runSimulation(cfg); simSkog = null;
+  function selectScenarioUI(scenVal, resetSim) {
+    var opt = document.querySelector('#menuScenario .select-opt[data-value="' + scenVal + '"]');
+    selScen.value = scenVal;
+    if (opt) {
+      $$("#menuScenario .select-opt").forEach(function (x) { x.classList.toggle("selected", x === opt); });
+      setTxt("lblScenario", opt.textContent);
     }
-    radSkog.disabled = radLat.disabled = chkOv.checked;
-    if (resetZoom) { viewStart = 0; viewEnd = sim.durationSec; setPlaying(false); playProgress = 0; }
-    if (diagAuto) { renderDiagram(sim.modelType); } else { renderDiagram(diagMode); }
-    renderLegends(); renderAll(); sync3D(playProgress, false);
+    if (resetSim) {
+      initRealtimeSim(true);
+    } else {
+      var upd = { scenario: scenVal, manualTout: parseFloat(sliderTout.value) || 0 };
+      if (rtSim) { rtSim.setInputs(upd); }
+      if (rtSimSkog) { rtSimSkog.setInputs(upd); }
+      syncTelemetryAnd3D();
+    }
+  }
+
+  function setSpeedMultiplier(mult) {
+    speedMult = clamp(Number(mult) || 1, 0.5, 60);
+    $$(".btn-speed").forEach(function (b) {
+      b.classList.toggle("active", Number(b.dataset.speed) === speedMult);
+    });
+    syncTelemetryAnd3D();
   }
 
   function mouseToT(c, clientX) {
@@ -650,9 +714,11 @@ window.addEventListener("DOMContentLoaded", function () {
   }
 
   function zoom(factor, center) {
+    var maxT = Math.max(300, sim && sim.t.length ? sim.t[sim.t.length - 1] : 300);
     if (center === undefined) { center = Math.round((viewStart + viewEnd) / 2); }
-    var cur = viewEnd - viewStart, next = clamp(Math.round(cur * factor), 120, sim.durationSec);
-    var s = clamp(Math.round(center - ((center - viewStart) / Math.max(1, cur)) * next), 0, Math.max(0, sim.durationSec - next));
+    var cur = viewEnd - viewStart, next = clamp(Math.round(cur * factor), 60, maxT);
+    var s = clamp(Math.round(center - ((center - viewStart) / Math.max(1, cur)) * next), 0, Math.max(0, maxT - next));
+    userZoomed = true;
     viewStart = s; viewEnd = s + next; renderAll();
   }
 
@@ -678,21 +744,24 @@ window.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  // Eventos de graficas, arrastre (raton y tactil) y controles
+  // Eventos de graficas, arrastre y zoom
   var ro = window.ResizeObserver ? new ResizeObserver(renderAll) : null;
   CHARTS.forEach(function (cfg) {
-    var c = $(cfg.canvasId); if (ro) { ro.observe(c.parentElement); }
+    var c = $(cfg.canvasId); if (!c) { return; }
+    if (ro) { ro.observe(c.parentElement); }
     c.addEventListener("mousemove", function (e) { cursorTime = mouseToT(c, e.clientX); if (dragStartT !== null) { dragCurT = cursorTime; } renderAll(); });
     c.addEventListener("mouseleave", function () { cursorTime = dragStartT = dragCurT = null; renderAll(); });
     c.addEventListener("mousedown", function (e) { if (e.button === 0) { dragStartT = dragCurT = mouseToT(c, e.clientX); } });
     c.addEventListener("mouseup", function () {
-      if (dragStartT !== null && Math.abs(dragCurT - dragStartT) >= 60) {
-        viewStart = Math.max(0, Math.min(dragStartT, dragCurT)); viewEnd = Math.min(sim.durationSec, Math.max(dragStartT, dragCurT));
+      if (dragStartT !== null && Math.abs(dragCurT - dragStartT) >= 30) {
+        userZoomed = true;
+        viewStart = Math.max(0, Math.min(dragStartT, dragCurT));
+        viewEnd = Math.max(viewStart + 30, Math.max(dragStartT, dragCurT));
       }
       dragStartT = dragCurT = null; renderAll();
     });
     c.addEventListener("wheel", function (e) { e.preventDefault(); zoom(e.deltaY < 0 ? 0.75 : 1.35, mouseToT(c, e.clientX)); }, { passive: false });
-    c.addEventListener("dblclick", function () { viewStart = 0; viewEnd = sim.durationSec; renderAll(); });
+    c.addEventListener("dblclick", function () { userZoomed = false; renderAll(); });
     c.addEventListener("touchstart", function (e) { if (e.touches.length === 1) { cursorTime = mouseToT(c, e.touches[0].clientX); renderAll(); } }, { passive: true });
     c.addEventListener("touchmove", function (e) { if (e.touches.length === 1) { cursorTime = mouseToT(c, e.touches[0].clientX); renderAll(); } }, { passive: true });
   });
@@ -701,7 +770,7 @@ window.addEventListener("DOMContentLoaded", function () {
     b.addEventListener("click", function (e) {
       e.stopPropagation(); var z = this.dataset.zoom;
       if (z === "in") { zoom(0.6); } else if (z === "out") { zoom(1.6); } else if (z === "mat") { downloadMat(); }
-      else { viewStart = 0; viewEnd = sim.durationSec; renderAll(); }
+      else { userZoomed = false; renderAll(); }
     });
   });
 
@@ -726,22 +795,40 @@ window.addEventListener("DOMContentLoaded", function () {
   window.addEventListener("touchmove", function (e) { if (dragBox && e.touches.length === 1) { e.preventDefault(); moveDrag(e.touches[0].clientX, e.touches[0].clientY); } }, { passive: false });
   ["mouseup", "touchend", "touchcancel"].forEach(function (ev) { window.addEventListener(ev, function () { dragBox = null; }); });
 
-  [radSkog, radLat, chkOv].forEach(function (x) { x.addEventListener("change", function () { diagAuto = true; runAndDraw(false); }); });
-  selScen.addEventListener("change", function () { runAndDraw(true); });
-  [inpDurH, inpHRExt, selMode].forEach(function (x) { x.addEventListener("change", function () { drawManualPreview(); runAndDraw(x === inpDurH); }); });
-  inpTarifa.addEventListener("change", function () { runAndDraw(false); });
-
-  $("btnAddStep").addEventListener("click", function () {
-    var dur = parseFloat(inpDurH.value) || 24, last = manualSteps[manualSteps.length - 1] || { tH: 0, T: 0 };
-    manualSteps.push({ tH: Math.min(dur, Math.round(last.tH + Math.max(2, (dur - last.tH) / 2))), T: last.T > 10 ? -10 : 25 });
-    renderManualSteps(); runAndDraw(false);
+  // Eventos de modelos, tarifa, sliders en vivo y velocidades
+  [radSkog, radLat, chkOv].forEach(function (x) { x.addEventListener("change", function () { diagAuto = true; initRealtimeSim(playing); }); });
+  inpTarifa.addEventListener("change", function () {
+    var tr = Math.max(0.01, parseFloat(inpTarifa.value) || 0.18);
+    if (rtSim) { rtSim.setInputs({ tarifaEurKwh: tr }); }
+    if (rtSimSkog) { rtSimSkog.setInputs({ tarifaEurKwh: tr }); }
+    syncTelemetryAnd3D();
   });
-  $$(".btn-manual-preset").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var list = MANUAL_PRESETS[this.dataset.preset]; if (!list) { return; }
-      manualSteps = list.map(function (s) { return { tH: s.tH, T: s.T }; });
-      inpDurH.value = 24; renderManualSteps(); runAndDraw(true);
-    });
+
+  // Slider de Temperatura Exterior Tout en tiempo real (conmuta suavemente a Manual sin borrar historial)
+  sliderTout.addEventListener("input", function () {
+    var tVal = parseFloat(this.value) || 0;
+    if (selScen.value !== "manual") {
+      selectScenarioUI("manual", false);
+    } else {
+      if (rtSim) { rtSim.setInputs({ manualTout: tVal }); }
+      if (rtSimSkog) { rtSimSkog.setInputs({ manualTout: tVal }); }
+    }
+    scrubIdx = null;
+    if (!playing) { setPlaying(true); }
+    syncTelemetryAnd3D();
+  });
+
+  // Slider de Perturbacion Ganadera (80 * k_act) en tiempo real
+  sliderKAct.addEventListener("input", function () {
+    var kVal = parseFloat(this.value) || 1.0;
+    if (rtSim) { rtSim.setInputs({ kAct: kVal }); }
+    if (rtSimSkog) { rtSimSkog.setInputs({ kAct: kVal }); }
+    updateKActReadout();
+  });
+
+  // Selector de velocidad de muestreo / ejecucion (x1, x2, x3, x4, x10, x30)
+  $$(".btn-speed").forEach(function (b) {
+    b.addEventListener("click", function () { setSpeedMultiplier(Number(this.dataset.speed)); });
   });
 
   $$(".btn-chart-toggle").forEach(function (b) { b.addEventListener("click", function () { setBoxOpen(this.dataset.box, $(this.dataset.box).classList.contains("hidden")); }); });
@@ -749,18 +836,17 @@ window.addEventListener("DOMContentLoaded", function () {
   $("btnCloseAllCharts").addEventListener("click", function () { ["boxTemp", "boxCO2", "boxLatent", "boxControl", "boxEnergy", "boxDiagram"].forEach(function (id) { setBoxOpen(id, false); }); });
   $$(".btn-diag-tab").forEach(function (b) { b.addEventListener("click", function () { diagAuto = false; renderDiagram(this.dataset.diag); }); });
 
-  // Selector de escenarios, ayuda y controles 3D
+  // Menu desplegable de escenarios
   var cSel = $("customScenario"), mnuS = $("menuScenario");
   var toggleScen = function (open) { mnuS.classList.toggle("hidden", !open); mnuS.classList.toggle("is-open", open); cSel.classList.toggle("open", open); };
   $("btnScenario").addEventListener("click", function (e) { e.stopPropagation(); toggleScen(mnuS.classList.contains("hidden")); });
   $$("#menuScenario .select-opt").forEach(function (o) {
     o.addEventListener("click", function () {
-      selScen.value = this.dataset.value;
-      $$("#menuScenario .select-opt").forEach(function (x) { x.classList.toggle("selected", x === o); });
-      setTxt("lblScenario", o.textContent); toggleScen(false); runAndDraw(true);
+      toggleScen(false);
+      selectScenarioUI(this.dataset.value, true);
     });
   });
-  document.addEventListener("click", function (e) { if (!cSel.contains(e.target)) { toggleScen(false); } });
+  document.addEventListener("click", function (e) { if (cSel && !cSel.contains(e.target)) { toggleScen(false); } });
 
   $("btnHelp").addEventListener("click", function () { helpModal.classList.remove("hidden"); });
   $("btnCloseHelp").addEventListener("click", function () { helpModal.classList.add("hidden"); });
@@ -768,13 +854,32 @@ window.addEventListener("DOMContentLoaded", function () {
   window.addEventListener("keydown", function (e) { if (e.key === "Escape") { helpModal.classList.add("hidden"); } });
 
   btnPlay.addEventListener("click", function () { setPlaying(!playing); });
-  $("btnReset3D").addEventListener("click", function () { setPlaying(false); sync3D(0, true); });
-  slider3D.addEventListener("input", function () { setPlaying(false); sync3D(Number(this.value) / 1000, true); });
-  $$(".btn-view-3d").forEach(function (b) { b.addEventListener("click", function () { $$(".btn-view-3d").forEach(function (x) { x.classList.toggle("active", x === b); }); post3D({ camera: b.dataset.cam }); }); });
-  $$(".btn-roof-3d").forEach(function (b) { b.addEventListener("click", function () { $$(".btn-roof-3d").forEach(function (x) { x.classList.toggle("active", x === b); }); post3D({ roofMode: b.dataset.roof }); }); });
-  if (iframe3D) { iframe3D.addEventListener("load", function () { sync3D(playProgress, false); }); }
+  $("btnReset3D").addEventListener("click", function () { initRealtimeSim(true); });
+  slider3D.addEventListener("input", function () {
+    if (!sim || !sim.t.length) { return; }
+    var frac = Number(this.value) / 1000;
+    if (sim.maxDurationSec > 0) {
+      var targetT = frac * sim.maxDurationSec;
+      var maxRecorded = sim.t[sim.t.length - 1];
+      // Si el usuario arrastra hacia adelante en un escenario, avanza la simulacion hasta ese punto
+      if (targetT > maxRecorded && rtSim) {
+        rtSim.stepBy(targetT - maxRecorded);
+        if (rtSimSkog) { rtSimSkog.stepBy(targetT - maxRecorded); }
+      }
+      scrubIdx = findIdx(sim.t, targetT);
+    } else {
+      scrubIdx = Math.round(frac * (sim.t.length - 1));
+    }
+    setPlaying(false);
+    syncTelemetryAnd3D();
+    renderAll();
+  });
 
-  // API publica interna para que el asistente (chatbot.js) lea datos en vivo y opere el simulador
+  if (iframe3D) { iframe3D.addEventListener("load", function () { syncTelemetryAnd3D(); }); }
+
+  // ============================================================================
+  // API PUBLICA PARA EL ASISTENTE vaqIA (chatbot.js)
+  // ============================================================================
   function statsArr(arr) {
     if (!arr || !arr.length) { return null; }
     var mn = Infinity, mx = -Infinity, sum = 0;
@@ -784,11 +889,16 @@ window.addEventListener("DOMContentLoaded", function () {
       if (v > mx) { mx = v; }
       sum += v;
     }
-    return { min: Number(mn.toFixed(2)), max: Number(mx.toFixed(2)), avg: Number((sum / arr.length).toFixed(2)) };
+    return {
+      current: Number(arr[arr.length - 1].toFixed(2)),
+      min: Number(mn.toFixed(2)),
+      max: Number(mx.toFixed(2)),
+      avg: Number((sum / arr.length).toFixed(2)),
+    };
   }
 
   function summarizeSim(ds) {
-    if (!ds) { return null; }
+    if (!ds || !ds.t.length) { return null; }
     var loops = {};
     for (var i = 0; i < ds.activeLoop.length; i++) {
       var l = ds.activeLoop[i];
@@ -796,13 +906,18 @@ window.addEventListener("DOMContentLoaded", function () {
     }
     var n = Math.max(1, ds.activeLoop.length), loopPct = {};
     Object.keys(loops).forEach(function (k) { loopPct[k] = Number(((loops[k] / n) * 100).toFixed(1)); });
+    var lastIdx = ds.t.length - 1;
     var res = {
       modelType: ds.modelType,
       scenario: ds.scenario,
-      durationHours: Number((ds.durationSec / 3600).toFixed(2)),
+      elapsedHours: Number((ds.t[lastIdx] / 3600).toFixed(2)),
+      durationHours: Number(((ds.t[lastIdx] || 0) / 3600).toFixed(2)),
+      currentActiveLoop: ds.activeLoop[lastIdx] || "NOMINAL",
       Tout_C: statsArr(ds.Tout),
       Tin_C: statsArr(ds.T),
       CO2_ppm: statsArr(ds.CO2),
+      RH_pct: statsArr(ds.RH),
+      THI: statsArr(ds.THI),
       u1_pct: statsArr(ds.u1),
       u2_pct: statsArr(ds.u2),
       activeLoopsPct: loopPct,
@@ -818,8 +933,6 @@ window.addEventListener("DOMContentLoaded", function () {
       } : null,
     };
     if (ds.modelType === "latent") {
-      res.RH_pct = statsArr(ds.RH);
-      res.THI = statsArr(ds.THI);
       res.milk_kgd = statsArr(ds.milk);
       res.u3_pct = statsArr(ds.u3);
     }
@@ -828,8 +941,13 @@ window.addEventListener("DOMContentLoaded", function () {
 
   window.TFGSimAPI = {
     getSummary: function () {
+      var kAct = parseFloat(sliderKAct.value) || 1.0;
       return {
         overlay: chkOv.checked,
+        isPlaying: playing,
+        speedMultiplier: speedMult,
+        kAct: kAct,
+        effectiveCows: Math.round(window.BarnBrain.PARAMS.Ncows * kAct),
         scenarioLabel: ($("lblScenario") && $("lblScenario").textContent) || selScen.value,
         primary: summarizeSim(sim),
         skogestadOverlay: simSkog ? summarizeSim(simSkog) : null,
@@ -840,22 +958,35 @@ window.addEventListener("DOMContentLoaded", function () {
       if (modelType === "skogestad") { radSkog.checked = true; }
       else if (modelType === "latent") { radLat.checked = true; }
       diagAuto = true;
-      runAndDraw(false);
+      initRealtimeSim(true);
     },
     setScenario: function (scenario) {
       var opt = document.querySelector('#menuScenario .select-opt[data-value="' + scenario + '"]');
       if (!opt) { return false; }
-      selScen.value = scenario;
-      $$("#menuScenario .select-opt").forEach(function (x) { x.classList.toggle("selected", x === opt); });
-      setTxt("lblScenario", opt.textContent);
-      runAndDraw(true);
+      selectScenarioUI(scenario, true);
       return true;
+    },
+    setManualTout: function (tVal) {
+      sliderTout.value = clamp(Number(tVal) || 0, -44, 38);
+      selectScenarioUI("manual", false);
+      if (!playing) { setPlaying(true); }
+      syncTelemetryAnd3D();
+    },
+    setKAct: function (kVal) {
+      var k = clamp(Number(kVal) || 1.0, 0.5, 2.0);
+      sliderKAct.value = k;
+      if (rtSim) { rtSim.setInputs({ kAct: k }); }
+      if (rtSimSkog) { rtSimSkog.setInputs({ kAct: k }); }
+      updateKActReadout();
+    },
+    setSpeed: function (mult) {
+      setSpeedMultiplier(mult);
     },
     openBox: function (boxId, open) {
       if (boxId === "boxLatent" && open && !hasLatent()) {
         radLat.checked = true;
         diagAuto = true;
-        runAndDraw(false);
+        initRealtimeSim(true);
       }
       setBoxOpen(boxId, open !== false);
     },
@@ -864,6 +995,5 @@ window.addEventListener("DOMContentLoaded", function () {
     },
   };
 
-  renderManualSteps();
-  runAndDraw(true);
+  initRealtimeSim(true);
 });
