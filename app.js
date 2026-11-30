@@ -774,6 +774,96 @@ window.addEventListener("DOMContentLoaded", function () {
   $$(".btn-roof-3d").forEach(function (b) { b.addEventListener("click", function () { $$(".btn-roof-3d").forEach(function (x) { x.classList.toggle("active", x === b); }); post3D({ roofMode: b.dataset.roof }); }); });
   if (iframe3D) { iframe3D.addEventListener("load", function () { sync3D(playProgress, false); }); }
 
+  // API publica interna para que el asistente (chatbot.js) lea datos en vivo y opere el simulador
+  function statsArr(arr) {
+    if (!arr || !arr.length) { return null; }
+    var mn = Infinity, mx = -Infinity, sum = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var v = arr[i];
+      if (v < mn) { mn = v; }
+      if (v > mx) { mx = v; }
+      sum += v;
+    }
+    return { min: Number(mn.toFixed(2)), max: Number(mx.toFixed(2)), avg: Number((sum / arr.length).toFixed(2)) };
+  }
+
+  function summarizeSim(ds) {
+    if (!ds) { return null; }
+    var loops = {};
+    for (var i = 0; i < ds.activeLoop.length; i++) {
+      var l = ds.activeLoop[i];
+      loops[l] = (loops[l] || 0) + 1;
+    }
+    var n = Math.max(1, ds.activeLoop.length), loopPct = {};
+    Object.keys(loops).forEach(function (k) { loopPct[k] = Number(((loops[k] / n) * 100).toFixed(1)); });
+    var res = {
+      modelType: ds.modelType,
+      scenario: ds.scenario,
+      durationHours: Number((ds.durationSec / 3600).toFixed(2)),
+      Tout_C: statsArr(ds.Tout),
+      Tin_C: statsArr(ds.T),
+      CO2_ppm: statsArr(ds.CO2),
+      u1_pct: statsArr(ds.u1),
+      u2_pct: statsArr(ds.u2),
+      activeLoopsPct: loopPct,
+      energia: ds.energia ? {
+        tarifaEurKwh: ds.energia.tarifaEurKwh,
+        arc_kWh: Number(ds.energia.arc_kWh.toFixed(2)),
+        arc_eur: Number(ds.energia.arc_eur.toFixed(2)),
+        std_kWh: Number(ds.energia.std_kWh.toFixed(2)),
+        std_eur: Number(ds.energia.std_eur.toFixed(2)),
+        ahorro_kWh: Number(ds.energia.ahorro_kWh.toFixed(2)),
+        ahorro_eur: Number(ds.energia.ahorro_eur.toFixed(2)),
+        ahorro_pct: Number(ds.energia.ahorro_pct.toFixed(1)),
+      } : null,
+    };
+    if (ds.modelType === "latent") {
+      res.RH_pct = statsArr(ds.RH);
+      res.THI = statsArr(ds.THI);
+      res.milk_kgd = statsArr(ds.milk);
+      res.u3_pct = statsArr(ds.u3);
+    }
+    return res;
+  }
+
+  window.TFGSimAPI = {
+    getSummary: function () {
+      return {
+        overlay: chkOv.checked,
+        scenarioLabel: ($("lblScenario") && $("lblScenario").textContent) || selScen.value,
+        primary: summarizeSim(sim),
+        skogestadOverlay: simSkog ? summarizeSim(simSkog) : null,
+      };
+    },
+    setModel: function (modelType, overlay) {
+      if (typeof overlay === "boolean") { chkOv.checked = overlay; }
+      if (modelType === "skogestad") { radSkog.checked = true; }
+      else if (modelType === "latent") { radLat.checked = true; }
+      diagAuto = true;
+      runAndDraw(false);
+    },
+    setScenario: function (scenario) {
+      var opt = document.querySelector('#menuScenario .select-opt[data-value="' + scenario + '"]');
+      if (!opt) { return false; }
+      selScen.value = scenario;
+      $$("#menuScenario .select-opt").forEach(function (x) { x.classList.toggle("selected", x === opt); });
+      setTxt("lblScenario", opt.textContent);
+      runAndDraw(true);
+      return true;
+    },
+    openBox: function (boxId, open) {
+      if (boxId === "boxLatent" && open && !hasLatent()) {
+        radLat.checked = true;
+        diagAuto = true;
+        runAndDraw(false);
+      }
+      setBoxOpen(boxId, open !== false);
+    },
+    closeAllBoxes: function () {
+      ["boxTemp", "boxCO2", "boxLatent", "boxControl", "boxEnergy", "boxDiagram"].forEach(function (id) { setBoxOpen(id, false); });
+    },
+  };
+
   renderManualSteps();
   runAndDraw(true);
 });
