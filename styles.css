@@ -2035,6 +2035,24 @@ body {
   font-style: italic;
 }
 
+.tfg-chat-msg.is-bot .tfg-math-block {
+  font-style: italic;
+  text-align: center;
+  margin: 0.35rem 0;
+  overflow-x: auto;
+}
+
+.tfg-chat-msg.is-bot .katex-display {
+  margin: 0.4rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15rem 0;
+}
+
+.tfg-chat-msg.is-bot .katex {
+  font-size: 0.95em;
+}
+
 .tfg-chat-msg.is-bot li {
   margin-bottom: 0.2rem;
 }

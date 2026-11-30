@@ -22,35 +22,53 @@ var CHATBOT_CONFIG = {
       .replace(/"/g, "&quot;");
   }
 
-  function formatInlineLatex(s) {
-    return s.replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/g, function (_, d, il) {
-      var m = (d || il || "")
-        .replace(/\\text\{([^}]*)\}/g, "$1")
-        .replace(/\\mathrm\{([^}]*)\}/g, "$1")
-        .replace(/\\le\b|\\leq\b/g, "≤")
-        .replace(/\\ge\b|\\geq\b/g, "≥")
-        .replace(/\\approx\b/g, "≈")
-        .replace(/\\cdot\b/g, "·")
-        .replace(/\\times\b/g, "×")
-        .replace(/\\Delta\b/g, "Δ")
-        .replace(/\\Phi\b/g, "Φ")
-        .replace(/\\rho\b/g, "ρ")
-        .replace(/\\tau\b/g, "τ")
-        .replace(/\^\\circ/g, "°")
-        .replace(/\\ /g, " ")
-        .replace(/\\([%])/g, "$1")
-        .replace(/_\{([^}]+)\}/g, "<sub>$1</sub>")
-        .replace(/_([a-zA-Z0-9]+)/g, "<sub>$1</sub>")
-        .replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>")
-        .replace(/\^([0-9]+)/g, "<sup>$1</sup>");
-      return '<span class="tfg-math">' + m + "</span>";
-    });
+  function fallbackLatexHtml(tex, isDisplay) {
+    var m = escapeHtml(tex || "")
+      .replace(/\\text\{([^}]*)\}/g, "$1")
+      .replace(/\\mathrm\{([^}]*)\}/g, "$1")
+      .replace(/\\left|\\right/g, "")
+      .replace(/\\(max|min|exp|ln|log|sin|cos)\b/g, "$1")
+      .replace(/\\q?quad\b/g, " &nbsp; ")
+      .replace(/\\le\b|\\leq\b/g, "≤")
+      .replace(/\\ge\b|\\geq\b/g, "≥")
+      .replace(/\\approx\b/g, "≈")
+      .replace(/\\cdot\b/g, "·")
+      .replace(/\\times\b/g, "×")
+      .replace(/\\Delta\b/g, "Δ")
+      .replace(/\\Phi\b/g, "Φ")
+      .replace(/\\rho\b/g, "ρ")
+      .replace(/\\tau\b/g, "τ")
+      .replace(/\^\\circ/g, "°")
+      .replace(/\\ /g, " ")
+      .replace(/\\([%])/g, "$1")
+      .replace(/_\{([^}]+)\}/g, "<sub>$1</sub>")
+      .replace(/_([a-zA-Z0-9]+)/g, "<sub>$1</sub>")
+      .replace(/\^\{([^}]+)\}/g, "<sup>$1</sup>")
+      .replace(/\^([0-9]+)/g, "<sup>$1</sup>");
+    return isDisplay ? '<div class="tfg-math-block">' + m + "</div>" : '<span class="tfg-math">' + m + "</span>";
+  }
+
+  function renderLatexExpr(tex, isDisplay) {
+    if (window.katex && typeof window.katex.renderToString === "function") {
+      try {
+        return window.katex.renderToString(tex.trim(), { displayMode: !!isDisplay, throwOnError: false });
+      } catch (e) {}
+    }
+    return fallbackLatexHtml(tex, isDisplay);
   }
 
   function renderMarkdown(text) {
-    var safe = escapeHtml(text || "");
+    var mathBlocks = [];
+    var raw = String(text || "").replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^$\n]+?)\$|\\\(([\s\S]+?)\\\)/g, function (_, d1, d2, i1, i2) {
+      var isDisplay = d1 !== undefined || d2 !== undefined;
+      var tex = d1 !== undefined ? d1 : (d2 !== undefined ? d2 : (i1 !== undefined ? i1 : i2));
+      var token = "MATHBLOCKTOKEN" + mathBlocks.length + "ENDTOKEN";
+      mathBlocks.push(renderLatexExpr(tex, isDisplay));
+      return token;
+    });
+
+    var safe = escapeHtml(raw);
     safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
-    safe = formatInlineLatex(safe);
     safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     safe = safe.replace(/\*([^*]+)\*/g, "<em>$1</em>");
     var lines = safe.split(/\r?\n/);
@@ -73,7 +91,11 @@ var CHATBOT_CONFIG = {
       }
     }
     if (listTag) { out.push("</" + listTag + ">"); }
-    return out.join("");
+    var html = out.join("");
+    for (var m = 0; m < mathBlocks.length; m++) {
+      html = html.replace("MATHBLOCKTOKEN" + m + "ENDTOKEN", mathBlocks[m]);
+    }
+    return html;
   }
 
   function norm(str) {
