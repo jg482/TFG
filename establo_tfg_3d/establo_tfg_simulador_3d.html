@@ -425,7 +425,7 @@
 
   <div id="daynight-pill" class="daynight-pill">
     <span id="dn-icon">🌙</span>
-    <span id="dn-label">Noche fría · 0.0 °C</span>
+    <span id="dn-label">00:00 · Noche · +0.0 °C</span>
   </div>
 
   <!-- Header -->
@@ -665,6 +665,7 @@
         THI: 63.1,        // Temperature-Humidity Index (vacuno lechero)
         autoControl: false,
         externalDriven: !CONFIG.showHUD,
+        simTimeSec: 0,
         showMisting: CONFIG.initialMisting,
         roofMode: CONFIG.initialRoofMode
       };
@@ -1967,10 +1968,13 @@
     const dnLabelEl = document.getElementById('dn-label');
 
     function updateDayNightCycle(dt) {
-      // Temperaturas bajas (-4 C o menos) -> Noche cerrada (0.0); altas (+22 C o mas) -> Pleno dia soleado (1.0)
-      const target = THREE.MathUtils.smoothstep(state.T_ext, -4.0, 22.0);
+      // Reloj solar de 24 h empezando siempre a las 00:00 (medianoche = 0 s)
+      const secInDay = ((state.simTimeSec % 86400) + 86400) % 86400;
+      const hourFloat = secInDay / 3600.0;
+      const sunCos = -Math.cos((hourFloat / 24.0) * Math.PI * 2.0); // -1 a las 00:00, 0 a las 06:00/18:00, +1 a las 12:00
+      const target = THREE.MathUtils.smoothstep(sunCos, -0.35, 0.35);
       if (smoothDayFactor === null) smoothDayFactor = target;
-      else smoothDayFactor += (target - smoothDayFactor) * Math.min(1.0, dt * 4.5);
+      else smoothDayFactor += (target - smoothDayFactor) * Math.min(1.0, dt * 6.0);
       const f = smoothDayFactor;
 
       if (f < 0.45) {
@@ -2022,16 +2026,19 @@
       starField.visible = starMat.opacity > 0.01;
 
       if (dnIconEl && dnLabelEl) {
+        const totalMin = Math.floor(secInDay / 60);
+        const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+        const mm = String(totalMin % 60).padStart(2, '0');
         const tStr = `${state.T_ext >= 0 ? '+' : ''}${state.T_ext.toFixed(1)} °C`;
         if (f < 0.28) {
           dnIconEl.textContent = '🌙';
-          dnLabelEl.textContent = `Noche fría · ${tStr}`;
-        } else if (f < 0.68) {
-          dnIconEl.textContent = '🌅';
-          dnLabelEl.textContent = `Templado · ${tStr}`;
+          dnLabelEl.textContent = `${hh}:${mm} · Noche · ${tStr}`;
+        } else if (f < 0.72) {
+          dnIconEl.textContent = hourFloat < 12 ? '🌅' : '🌇';
+          dnLabelEl.textContent = `${hh}:${mm} · ${hourFloat < 12 ? 'Amanecer' : 'Atardecer'} · ${tStr}`;
         } else {
           dnIconEl.textContent = '☀️';
-          dnLabelEl.textContent = `Día cálido · ${tStr}`;
+          dnLabelEl.textContent = `${hh}:${mm} · Día · ${tStr}`;
         }
       }
     }
@@ -2336,6 +2343,7 @@
         if (typeof nuevoEstado.RH_int === 'number') state.RH_int = nuevoEstado.RH_int;
         if (typeof nuevoEstado.CO2_int === 'number') state.CO2_int = nuevoEstado.CO2_int;
         if (typeof nuevoEstado.THI === 'number') state.THI = nuevoEstado.THI;
+        if (typeof nuevoEstado.simTimeSec === 'number') state.simTimeSec = nuevoEstado.simTimeSec;
         if (typeof nuevoEstado.autoControl === 'boolean') {
           state.autoControl = nuevoEstado.autoControl;
           btnAuto.textContent = state.autoControl ? 'Modo: Automático' : 'Modo: Manual';

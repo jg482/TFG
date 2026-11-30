@@ -176,8 +176,8 @@
       <!-- Barra de ejecución en tiempo real + selector de velocidad (x1, x2, x3, x4, x10, x30) -->
       <div class="barn3d-player">
         <div class="player-buttons">
-          <button type="button" id="btnPlay3D" class="btn-play-3d is-playing" title="Pausar o reanudar la integración en tiempo real">⏸ Pausar</button>
-          <button type="button" id="btnReset3D" class="btn-reset-3d" title="Reiniciar simulación desde t = 0">↺ Reiniciar</button>
+          <button type="button" id="btnPlay3D" class="btn-play-3d" title="Iniciar o pausar la integración en tiempo real">▶ Play</button>
+          <button type="button" id="btnReset3D" class="btn-reset-3d" title="Reiniciar simulación desde t = 0 (00:00)">↺ Reiniciar</button>
         </div>
 
         <div class="speed-control-wrap" aria-label="Velocidad de muestreo y ejecución">
@@ -195,9 +195,9 @@
         <div class="player-timeline">
           <input type="range" id="sliderTime3D" min="0" max="1000" step="1" value="0" aria-label="Progreso e inspección temporal" />
           <div class="player-time-labels">
-            <span id="lblSimTime">t = 0 s</span>
+            <span id="lblSimTime">00:00 (t = 0 s)</span>
             <span id="lblLoop3D" class="loop-pill">Lazo: NOMINAL</span>
-            <span id="lblRealTime">Escenario en vivo</span>
+            <span id="lblRealTime">En pausa · Pulsa ▶ Play</span>
           </div>
         </div>
       </div>
@@ -240,7 +240,7 @@
       <div class="barn3d-frame-wrap">
         <iframe
           id="iframeBarn3D"
-          src="establo_tfg_3d/establo_tfg_simulador_3d.html?embed=1&cam=overview&roof=open&misting=0&v=6"
+          src="establo_tfg_3d/establo_tfg_simulador_3d.html?embed=1&cam=overview&roof=open&misting=0&v=7"
           title="Gemelo Digital 3D del Establo Lechero"
           allowfullscreen
         ></iframe>
@@ -496,7 +496,7 @@
        Orden obligatorio: primero brain.js (ecuaciones) y segundo app.js (gráficas).
   -->
   <script src="brain.js?v=3"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
   <script src="chatbot.js?v=3"></script>
 </body>
 </html>

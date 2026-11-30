@@ -62,11 +62,16 @@ window.addEventListener("DOMContentLoaded", function () {
   var sim = null, simSkog = null;
   var viewStart = 0, viewEnd = 600, userZoomed = false;
   var cursorTime = null, dragStartT = null, dragCurT = null, topZ = 45;
-  var playing = true, speedMult = 1, scrubIdx = null, lastTs = 0, rafId = null;
+  var playing = false, speedMult = 1, scrubIdx = null, lastTs = 0, rafId = null;
   var diagMode = "skogestad", diagAuto = true, diagSelected = null;
 
   function hasLatent() { return chkOv.checked || radLat.checked; }
   function fmtTime(s, tot) { return (tot || s) <= 90000 ? Math.round(s) + " s" : (s / 3600).toFixed(1) + " h"; }
+  function fmtClock(s) {
+    var sec = Math.floor(((s % 86400) + 86400) % 86400);
+    var hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60);
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
   function metrics(W, H) {
     var fs = clamp(Math.round(Math.min(W / 55, H / 16)), 11, 18);
     return { fs: fs, subFs: Math.round(fs * 0.74), L: Math.round(fs * 4.5), R: 18, T: Math.round(fs * 1.25), B: Math.round(fs * 2.15) };
@@ -96,9 +101,13 @@ window.addEventListener("DOMContentLoaded", function () {
     var mn = Infinity, mx = -Infinity, sets = simSkog ? [sim, simSkog] : [sim];
     var i0 = Math.max(0, findIdx(sim.t, viewStart)), i1 = Math.min(sim.t.length - 1, findIdx(sim.t, viewEnd));
     sets.forEach(function (ds) {
+      if (!ds || !ds.t.length) { return; }
       cfg.series.forEach(function (s) {
         if (s.onlyLatent && ds.modelType !== "latent") { return; }
-        for (var k = i0; k <= i1; k++) { var v = ds[s.key][k]; if (v < mn) { mn = v; } if (v > mx) { mx = v; } }
+        var arr = ds[s.key];
+        if (!arr || !arr.length) { return; }
+        var endK = Math.min(i1, arr.length - 1);
+        for (var k = i0; k <= endK; k++) { var v = arr[k]; if (v < mn) { mn = v; } if (v > mx) { mx = v; } }
       });
     });
     if (!isFinite(mn) || !isFinite(mx)) { mn = 0; mx = 10; }
@@ -164,8 +173,9 @@ window.addEventListener("DOMContentLoaded", function () {
     cfg.series.forEach(function (s) {
       if (s.onlyLatent && sim.modelType !== "latent") { return; }
       function plot(ds, col, lw, dash) {
-        if (!ds || !ds.t.length) { return; }
-        var endK = Math.min(i1, ds.t.length - 1);
+        if (!ds || !ds.t.length || !ds[s.key] || !ds[s.key].length) { return; }
+        var endK = Math.min(i1, ds.t.length - 1, ds[s.key].length - 1);
+        if (endK < i0) { return; }
         ctx.save(); if (dash) { ctx.setLineDash(dash); }
         ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
         for (var k = i0; k <= endK; k += step) {
@@ -203,7 +213,7 @@ window.addEventListener("DOMContentLoaded", function () {
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4; ctx.stroke();
 
         var rest = ": " + val.toFixed(s.dec) + (s.unit ? " " + s.unit : "");
-        if (simSkog && s.ov && simSkog[s.key][idx] !== undefined) {
+        if (simSkog && s.ov && simSkog[s.key] && idx < simSkog[s.key].length && simSkog[s.key][idx] !== undefined) {
           rest += " (Skog: " + simSkog[s.key][idx].toFixed(s.dec) + ")";
         }
         ctx.font = baseFont;
@@ -330,16 +340,19 @@ window.addEventListener("DOMContentLoaded", function () {
     var u1 = sim.u1[idx], u2 = sim.u2[idx], u3 = esCigr ? sim.u3[idx] : 0;
     var Tout = sim.Tout[idx], Tin = sim.T[idx], RH = sim.RH[idx], THI = sim.THI[idx];
 
-    // Barra superior de tiempo y progreso
+    // Barra superior de tiempo y progreso (reloj inicia siempre a las 00:00)
+    var clk = fmtClock(curT);
+    var dayNum = Math.floor(curT / 86400) + 1;
+    var clkStr = dayNum > 1 ? ("Día " + dayNum + " · " + clk) : clk;
     if (maxDur > 0) {
       slider3D.value = Math.round(clamp(curT / maxDur, 0, 1) * 1000);
-      setTxt("lblSimTime", "t = " + fmtTime(curT, maxDur) + " / " + fmtTime(maxDur, maxDur));
-      setTxt("lblRealTime", (scrubIdx !== null ? "Inspección histórica" : ("En vivo · ×" + speedMult)));
+      setTxt("lblSimTime", clkStr + " (t = " + fmtTime(curT, maxDur) + " / " + fmtTime(maxDur, maxDur) + ")");
+      setTxt("lblRealTime", scrubIdx !== null ? "Inspección histórica" : (playing ? ("En vivo · ×" + speedMult) : "En pausa · Pulsa ▶ Play"));
     } else {
       var endIdx = Math.max(1, sim.t.length - 1);
-      slider3D.value = scrubIdx !== null ? Math.round((idx / endIdx) * 1000) : 1000;
-      setTxt("lblSimTime", "t = " + fmtTime(curT, curT));
-      setTxt("lblRealTime", "Manual continuo · ×" + speedMult);
+      slider3D.value = scrubIdx !== null ? Math.round((idx / endIdx) * 1000) : (curT > 0 ? 1000 : 0);
+      setTxt("lblSimTime", clkStr + " (t = " + fmtTime(curT, curT) + ")");
+      setTxt("lblRealTime", playing ? ("Manual continuo · ×" + speedMult) : "En pausa · Pulsa ▶ Play");
     }
     setTxt("lblLoop3D", "Lazo: " + (sim.activeLoop[idx] || "NOMINAL"));
 
@@ -400,7 +413,7 @@ window.addEventListener("DOMContentLoaded", function () {
     }
 
     post3D({
-      u1: u1, u2: u2, u3: u3, showMisting: esCigr, autoControl: false,
+      u1: u1, u2: u2, u3: u3, showMisting: esCigr, autoControl: false, simTimeSec: curT,
       T_ext: Tout, RH_ext: esCigr ? sim.HR_ext[idx] : 60,
       T_int: Tin, RH_int: RH, CO2_int: sim.CO2[idx], THI: THI,
     });
@@ -656,7 +669,7 @@ window.addEventListener("DOMContentLoaded", function () {
     if (on) { scrubIdx = null; }
     playing = on;
     btnPlay.classList.toggle("is-playing", on);
-    btnPlay.textContent = on ? "⏸ Pausar" : "▶ Ejecutar";
+    btnPlay.textContent = on ? "⏸ Pausar" : "▶ Play";
     if (!on) {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       syncTelemetryAnd3D();
@@ -814,7 +827,6 @@ window.addEventListener("DOMContentLoaded", function () {
       if (rtSimSkog) { rtSimSkog.setInputs({ manualTout: tVal }); }
     }
     scrubIdx = null;
-    if (!playing) { setPlaying(true); }
     syncTelemetryAnd3D();
   });
 
@@ -854,7 +866,7 @@ window.addEventListener("DOMContentLoaded", function () {
   window.addEventListener("keydown", function (e) { if (e.key === "Escape") { helpModal.classList.add("hidden"); } });
 
   btnPlay.addEventListener("click", function () { setPlaying(!playing); });
-  $("btnReset3D").addEventListener("click", function () { initRealtimeSim(true); });
+  $("btnReset3D").addEventListener("click", function () { initRealtimeSim(false); setPlaying(false); });
   slider3D.addEventListener("input", function () {
     if (!sim || !sim.t.length) { return; }
     var frac = Number(this.value) / 1000;
@@ -958,7 +970,7 @@ window.addEventListener("DOMContentLoaded", function () {
       if (modelType === "skogestad") { radSkog.checked = true; }
       else if (modelType === "latent") { radLat.checked = true; }
       diagAuto = true;
-      initRealtimeSim(true);
+      initRealtimeSim(playing);
     },
     setScenario: function (scenario) {
       var opt = document.querySelector('#menuScenario .select-opt[data-value="' + scenario + '"]');
@@ -995,5 +1007,6 @@ window.addEventListener("DOMContentLoaded", function () {
     },
   };
 
-  initRealtimeSim(true);
+  initRealtimeSim(false);
+  setPlaying(false);
 });
